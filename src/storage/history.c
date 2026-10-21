@@ -44,6 +44,13 @@ void hist_add(History *h, const char *expr, const char *result, const char *appr
 	h->dirty = true;
 }
 
+void hist_set_note(History *h, const char *note)
+{
+	if (!h->count) return;
+	HistEntry *e = &h->e[(h->start + h->count - 1) % HIST_MAX];
+	clean_copy(e->note, note, sizeof e->note);
+}
+
 const HistEntry *hist_get(const History *h, int i)
 {
 	if (i < 0 || i >= h->count) return NULL;
@@ -69,7 +76,7 @@ void hist_clear(History *h)
 }
 
 // Formato (una línea por entrada, campos separados por TAB):
-//   seq  angulo(R|D)  exacto(0|1)  error(0|1)  fmt(0|1)  expresion  resultado  aproximacion
+//   seq  angulo(R|D)  exacto(0|1)  error(0|1)  fmt(0|1)  expresion  resultado  aproximacion  nota
 bool hist_save(const History *h, const char *path)
 {
 	FILE *f = fopen(path, "w");
@@ -77,8 +84,8 @@ bool hist_save(const History *h, const char *path)
 	fprintf(f, "# Graph3DS historial v1\n");
 	for (int i = 0; i < h->count; i++) {
 		const HistEntry *e = hist_get(h, i);
-		fprintf(f, "%lu\t%c\t%d\t%d\t%d\t%s\t%s\t%s\n", (unsigned long)e->seq, e->angle == ANG_DEG ? 'D' : 'R',
-		        e->exact, e->is_error, e->fmt, e->expr, e->result, e->approx);
+		fprintf(f, "%lu\t%c\t%d\t%d\t%d\t%s\t%s\t%s\t%s\n", (unsigned long)e->seq, e->angle == ANG_DEG ? 'D' : 'R',
+		        e->exact, e->is_error, e->fmt, e->expr, e->result, e->approx, e->note);
 	}
 	bool ok = !ferror(f);
 	if (fclose(f) != 0) ok = false;
@@ -109,9 +116,10 @@ bool hist_load(History *h, const char *path)
 		if (line[0] == '#' || line[0] == '\n') continue;
 		char *s = line;
 		char *seq = field(&s), *ang = field(&s), *ex = field(&s), *er = field(&s), *fm = field(&s);
-		char *expr = field(&s), *res = field(&s), *ap = field(&s);
+		char *expr = field(&s), *res = field(&s), *ap = field(&s), *nt = field(&s);
 		if (!seq || !ang || !ex || !er || !fm || !expr || !res) continue;   // línea dañada: se ignora
 		hist_add(h, expr, res, ap ? ap : "", ang[0] == 'D' ? ANG_DEG : ANG_RAD, atoi(ex) != 0, atoi(er) != 0, atoi(fm));
+		if (nt) hist_set_note(h, nt);
 		unsigned long sq = strtoul(seq, NULL, 10);
 		HistEntry *last = &h->e[(h->start + h->count - 1) % HIST_MAX];
 		last->seq = (uint32_t)sq;

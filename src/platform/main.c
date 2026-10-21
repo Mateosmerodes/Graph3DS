@@ -1,54 +1,29 @@
-// Graph3DS - prototipo nativo (Fase B)
+// Graph3DS - punto de entrada y bucle principal (Nintendo 3DS).
 #include <3ds.h>
-#include <citro2d.h>
-#include <stdio.h>
+#include "platform/gfx.h"
+#include "platform/input.h"
+#include "ui/app.h"
+
+// pila del hilo principal: el analizador y el evaluador son recursivos
+u32 __stacksize__ = 256 * 1024;
+
+static App app;   // estado grande: fuera de la pila
 
 int main(void)
 {
-	gfxInitDefault();
-	C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-	C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
-	C2D_Prepare();
-
-	C3D_RenderTarget *top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
-	C3D_RenderTarget *bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-	C2D_TextBuf tbuf = C2D_TextBufNew(1024);
-	C2D_Text txt;
-	char line[128];
-	int tx = -1, ty = -1;
-	u32 frames = 0;
-
-	while (aptMainLoop()) {
-		hidScanInput();
-		u32 down = hidKeysDown(), held = hidKeysHeld();
-		if (down & KEY_START) break;
-		if (held & KEY_TOUCH) {
-			touchPosition tp; hidTouchRead(&tp);
-			tx = tp.px; ty = tp.py;
-		}
-		frames++;
-
-		C2D_TextBufClear(tbuf);
-		C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-		C2D_TargetClear(top, C2D_Color32(0x14, 0x18, 0x24, 0xFF));
-		C2D_SceneBegin(top);
-		snprintf(line, sizeof line, "Graph3DS prototipo\nframes=%lu  keys=%08lX\nSTART: salir",
-			(unsigned long)frames, (unsigned long)held);
-		C2D_TextParse(&txt, tbuf, line);
-		C2D_DrawText(&txt, C2D_WithColor, 10, 10, 0, 0.7f, 0.7f, C2D_Color32(0xE0, 0xE8, 0xFF, 0xFF));
-
-		C2D_TargetClear(bot, C2D_Color32(0x20, 0x24, 0x30, 0xFF));
-		C2D_SceneBegin(bot);
-		snprintf(line, sizeof line, "tactil: %d,%d", tx, ty);
-		C2D_TextParse(&txt, tbuf, line);
-		C2D_DrawText(&txt, C2D_WithColor, 10, 10, 0, 0.6f, 0.6f, C2D_Color32(0xFF, 0xFF, 0xFF, 0xFF));
-		if (tx >= 0) C2D_DrawCircleSolid(tx, ty, 0, 6, C2D_Color32(0xFF, 0x80, 0x40, 0xFF));
-		C3D_FrameEnd(0);
+	gfx_init();
+	app_init(&app);
+	Input in = {0};
+	while (aptMainLoop() && !app.quit) {
+		u64 t0 = osGetTime();
+		input_scan(&in);
+		app_update(&app, &in);
+		gfx_frame_begin();
+		app_draw(&app);
+		app.frame_ms = osGetTime() - t0;   // CPU de actualización + envío de órdenes
+		gfx_frame_end();
 	}
-
-	C2D_TextBufDelete(tbuf);
-	C2D_Fini();
-	C3D_Fini();
-	gfxExit();
+	app_shutdown(&app);
+	gfx_exit();
 	return 0;
 }

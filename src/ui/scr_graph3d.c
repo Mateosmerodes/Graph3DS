@@ -1,0 +1,300 @@
+// Modo gráfica 3D: superficie z = f(x,y) con citro3d.
+#include "ui/app.h"
+#include "ui/theme.h"
+#include "platform/gfx.h"
+#include "graph3d/render3d.h"
+#include "core/format.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+static SurfGrid grid;
+static SurfVertex verts[SURF_MAX_N * SURF_MAX_N];
+static uint16_t idx[(SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6];
+static const char *const XY[] = {"x", "y"};
+static const char *const EXAMPLES[] = {"x^2+y^2", "sin(sqrt(x^2+y^2))", "x*y", "sin(x)*cos(y)", "exp(-(x^2+y^2)/8)*cos(x)"};
+static int example_i;
+static bool render_ok;
+
+void g3_render_init(void) { render_ok = r3d_init(); }
+void g3_render_exit(void) { r3d_exit(); }
+
+void g3_invalidate(App *a)
+{
+	a->g3.compiled = false;
+}
+
+static void start_compute(App *a)
+{
+	Graph3DState *g = &a->g3;
+	g->err = fx_compile(&g->prog, a->cfg.surf_expr, 2, XY, &a->cfg.s, &a->st, g->msg, sizeof g->msg);
+	g->compiled = true;
+	if (g->err) {
+		if (!g->msg[0]) g3_strlcpy(g->msg, g3_err_name(g->err), sizeof g->msg);
+		g->computing = false;
+		return;
+	}
+	surf_begin(&grid, a->cfg.mesh_n);
+	g->computing = true;
+	g->t_start = osGetTime();
+}
+
+static void finish_compute(App *a)
+{
+	Graph3DState *g = &a->g3;
+	surf_analyze(&grid);
+	surf_build(&grid, a->cfg.zscale, verts, idx, (int)(sizeof idx / sizeof idx[0]), &g->info);
+	r3d_upload(verts, g->info.nverts, idx, g->info.nidx, a->cfg.zscale);
+	g->mesh_ready = true;
+	g->computing = false;
+	g->built_n = grid.n;
+	g->compute_ms = osGetTime() - g->t_start;
+}
+
+static void on_edit_expr(App *a, const char *text, int tag)
+{
+	(void)tag;
+	const char *s = text;
+	while (*s == ' ') s++;
+	if ((s[0] == 'z' || s[0] == 'Z') && strchr(s, '=') && strchr(s, '=') < s + 3) s = strchr(s, '=') + 1;
+	g3_strlcpy(a->cfg.surf_expr, s, sizeof a->cfg.surf_expr);
+	g3_invalidate(a);
+	app_mark_dirty(a);
+}
+
+static void on_edit_domain(App *a, const char *text, int tag)
+{
+	(void)tag;
+	// "xmin, xmax, ymin, ymax" (cada valor puede ser una expresión: -2pi)
+	char buf[G3_EXPR_MAX + 1];
+	g3_strlcpy(buf, text, sizeof buf);
+	double v[4];
+	int n = 0;
+	char *save = NULL;
+	for (char *tok = strtok_r(buf, ",;", &save); tok && n < 4; tok = strtok_r(NULL, ",;", &save)) {
+		CalcResult r;
+		calc_execute(tok, &a->cfg.s, &a->st, app_scratch(), &r);
+		if (r.err || r.v.kind != VAL_NUM || r.v.n.kind == NUM_COMPLEX) { app_toast(a, "Valor no v\xC3\xA1lido: %s", tok); return; }
+		v[n++] = num_to_double(&r.v.n);
+	}
+	if (n == 2) { v[2] = v[0]; v[3] = v[1]; n = 4; }
+	if (n != 4 || !(v[1] > v[0]) || !(v[3] > v[2]) || v[1] - v[0] > 1e6 || v[3] - v[2] > 1e6) {
+		app_toast(a, "Usa: xmin, xmax, ymin, ymax  (min < max)");
+		return;
+	}
+	a->cfg.dom.xmin = v[0]; a->cfg.dom.xmax = v[1];
+	a->cfg.dom.ymin = v[2]; a->cfg.dom.ymax = v[3];
+	g3_invalidate(a);
+	app_mark_dirty(a);
+}
+
+static void reset_camera(Graph3DState *g)
+{
+	g->yaw = 0.6f;
+	g->pitch = 0.45f;
+	g->dist = 3.2f;
+	g->panx = g->pany = 0;
+}
+
+static void set_mesh(App *a, int n)
+{
+	if (n < SURF_MIN_N) n = SURF_MIN_N;
+	if (n > SURF_MAX_N) n = SURF_MAX_N;
+	if (n != a->cfg.mesh_n) { a->cfg.mesh_n = n; g3_invalidate(a); app_mark_dirty(a); }
+}
+
+#define ROW1 24
+#define ROW2 52
+#define ROW3 78
+#define ROW4 108
+#define PAD_Y 142
+
+void g3_update(App *a, const Input *in)
+{
+	Graph3DState *g = &a->g3;
+	if (!g->compiled) start_compute(a);
+	if (g->computing) {
+		// cálculo incremental: ~10 ms por fotograma para no bloquear la interfaz
+		u64 t0 = osGetTime();
+		bool done = false;
+		while (!done && osGetTime() - t0 < 10) done = surf_step(&grid, &g->prog, &a->cfg.dom, 1);
+		if (done) finish_compute(a);
+		if (in->down & KEY_B) { g->computing = false; app_toast(a, "C\xC3\xA1lculo cancelado"); }
+	}
+	// cámara
+	if (in->cx || in->cy) {
+		g->yaw += in->cx * 0.00035f;
+		g->pitch -= in->cy * 0.00030f;
+	}
+	if (in->held & KEY_DLEFT) g->panx -= 0.03f;
+	if (in->held & KEY_DRIGHT) g->panx += 0.03f;
+	if (in->held & KEY_DUP) g->pany += 0.03f;
+	if (in->held & KEY_DDOWN) g->pany -= 0.03f;
+	if (in->held & KEY_X) g->dist *= 0.97f;
+	if (in->held & KEY_Y) g->dist *= 1.03f;
+	if (g->dist < 1.3f) g->dist = 1.3f;
+	if (g->dist > 12) g->dist = 12;
+	if (g->pitch > 1.55f) g->pitch = 1.55f;
+	if (g->pitch < -1.55f) g->pitch = -1.55f;
+	if (g->panx > 2) g->panx = 2;
+	if (g->panx < -2) g->panx = -2;
+	if (g->pany > 2) g->pany = 2;
+	if (g->pany < -2) g->pany = -2;
+	if (in->down & KEY_SELECT) reset_camera(g);
+	if (in->down & KEY_A) {
+		edit_begin(a, "Superficie z = f(x,y)", a->cfg.surf_expr, on_edit_expr, 0);
+		g3_strlcpy(a->edit.help, "Variables x e y. Ej.: x^2+y^2, sin(x)cos(y)", sizeof a->edit.help);
+		a->kb.page = 0;
+		return;
+	}
+	// arrastre en la zona táctil: girar
+	if (in->t_held && in->ty0 >= PAD_Y && in->ty0 < 220 && !in->t_down) {
+		g->yaw += in->tdx * 0.012f;
+		g->pitch += in->tdy * 0.010f;
+	}
+	if (!in->t_down) return;
+	if (touch_in(in, 0, ROW1, BOT_W, 26)) {
+		edit_begin(a, "Superficie z = f(x,y)", a->cfg.surf_expr, on_edit_expr, 0);
+		g3_strlcpy(a->edit.help, "Variables x e y. Ej.: x^2+y^2, sin(x)cos(y)", sizeof a->edit.help);
+		a->kb.page = 0;
+	} else if (touch_in(in, 0, ROW2, BOT_W, 24)) {
+		char t[128], b1[24], b2[24], b3[24], b4[24];
+		fmt_double(a->cfg.dom.xmin, 6, b1, sizeof b1); fmt_double(a->cfg.dom.xmax, 6, b2, sizeof b2);
+		fmt_double(a->cfg.dom.ymin, 6, b3, sizeof b3); fmt_double(a->cfg.dom.ymax, 6, b4, sizeof b4);
+		snprintf(t, sizeof t, "%s,%s,%s,%s", b1, b2, b3, b4);
+		edit_begin(a, "Dominio: xmin,xmax,ymin,ymax", t, on_edit_domain, 0);
+		a->kb.page = 0;
+	} else if (touch_in(in, 70, ROW3, 34, 26)) set_mesh(a, a->cfg.mesh_n - 8);
+	else if (touch_in(in, 140, ROW3, 34, 26)) set_mesh(a, a->cfg.mesh_n + 8);
+	else if (touch_in(in, 236, ROW3, 34, 26)) { a->cfg.zscale = fmaxf(0.15f, a->cfg.zscale - 0.15f); g3_invalidate(a); app_mark_dirty(a); }
+	else if (touch_in(in, 282, ROW3, 34, 26)) { a->cfg.zscale = fminf(1.5f, a->cfg.zscale + 0.15f); g3_invalidate(a); app_mark_dirty(a); }
+	else if (touch_in(in, 2, ROW4, 77, 30)) {
+		a->cfg.stereo = !a->cfg.stereo;
+		app_toast(a, a->cfg.stereo ? "3D estereosc\xC3\xB3pico activado (usa el deslizador)" : "3D estereosc\xC3\xB3pico desactivado");
+		app_mark_dirty(a);
+	}
+	else if (touch_in(in, 81, ROW4, 77, 30)) reset_camera(g);
+	else if (touch_in(in, 160, ROW4, 77, 30)) { g3_invalidate(a); }
+	else if (touch_in(in, 239, ROW4, 79, 30)) {
+		example_i = (example_i + 1) % (int)(sizeof EXAMPLES / sizeof EXAMPLES[0]);
+		g3_strlcpy(a->cfg.surf_expr, EXAMPLES[example_i], sizeof a->cfg.surf_expr);
+		g3_invalidate(a);
+		app_mark_dirty(a);
+	}
+}
+
+static void draw_colorbar(App *a)
+{
+	float x = TOP_W - 22, y0 = 40, h = 150;
+	for (int i = 0; i < 30; i++) {
+		float t0 = 1.0f - i / 30.0f;
+		float z = grid.zlo + t0 * (grid.zhi - grid.zlo);
+		float r, g, b;
+		surf_color(z, grid.zlo, grid.zhi, &r, &g, &b);
+		gfx_rect(x, y0 + i * h / 30, 10, h / 30 + 1, RGB((int)(r * 255), (int)(g * 255), (int)(b * 255)));
+	}
+	gfx_frame(x - 1, y0 - 1, 12, h + 2, 1, COL_LINE);
+	char s[24];
+	fmt_double(grid.zhi, 4, s, sizeof s);
+	gfx_text(x + 11, y0 - 14, 0.34f, COL_DIM, AL_RIGHT, s);
+	fmt_double(grid.zlo, 4, s, sizeof s);
+	gfx_text(x + 11, y0 + h + 2, 0.34f, COL_DIM, AL_RIGHT, s);
+	if (grid.zlo < 0 && grid.zhi > 0) {
+		float yz = y0 + h * (grid.zhi / (grid.zhi - grid.zlo));
+		gfx_rect(x - 4, yz, 16, 1, COL_TEXT);
+		gfx_text(x - 6, yz - 6, 0.32f, COL_DIM, AL_RIGHT, "0");
+	}
+	(void)a;
+}
+
+void g3_draw_top(App *a, int eye, float iod)
+{
+	Graph3DState *g = &a->g3;
+	(void)eye;
+	Camera3D cam = {g->yaw, g->pitch, g->dist, g->panx, g->pany, a->cfg.zscale};
+	gfx_rect_grad(0, 0, TOP_W, SCR_H, RGB(0x10, 0x13, 0x1B), RGB(0x1A, 0x1F, 0x2C));
+	if (render_ok) r3d_draw(&cam, iod, g->mesh_ready && !g->err);
+	// etiquetas de los ejes (proyectadas)
+	float sx, sy;
+	char b1[24], b2[24], lab[64];
+	float zs = a->cfg.zscale;
+	if (r3d_project(&cam, 1.22f, -1, -zs, &sx, &sy)) gfx_text(sx, sy - 7, TS_SMALL, RGB(0xF2, 0x66, 0x59), AL_CENTER, "x");
+	if (r3d_project(&cam, -1, 1.22f, -zs, &sx, &sy)) gfx_text(sx, sy - 7, TS_SMALL, RGB(0x73, 0xE6, 0x73), AL_CENTER, "y");
+	if (r3d_project(&cam, -1, -1, zs * 1.22f, &sx, &sy)) gfx_text(sx, sy - 7, TS_SMALL, RGB(0x66, 0xA6, 0xFF), AL_CENTER, "z");
+	fmt_double(a->cfg.dom.xmin, 3, b1, sizeof b1);
+	fmt_double(a->cfg.dom.xmax, 3, b2, sizeof b2);
+	if (r3d_project(&cam, -1, -1.12f, -zs, &sx, &sy)) gfx_text(sx, sy - 6, 0.32f, COL_DIM, AL_CENTER, b1);
+	if (r3d_project(&cam, 1, -1.12f, -zs, &sx, &sy)) gfx_text(sx, sy - 6, 0.32f, COL_DIM, AL_CENTER, b2);
+	fmt_double(a->cfg.dom.ymin, 3, b1, sizeof b1);
+	fmt_double(a->cfg.dom.ymax, 3, b2, sizeof b2);
+	if (r3d_project(&cam, -1.12f, -1, -zs, &sx, &sy)) gfx_text(sx, sy - 6, 0.32f, COL_DIM, AL_CENTER, b1);
+	if (r3d_project(&cam, -1.12f, 1, -zs, &sx, &sy)) gfx_text(sx, sy - 6, 0.32f, COL_DIM, AL_CENTER, b2);
+	if (g->mesh_ready && !g->err) draw_colorbar(a);
+	// estado
+	float y = SCR_H - 15;
+	if (g->err) {
+		snprintf(lab, sizeof lab, "Error: %s", g->msg);
+		gfx_rect(0, y - 2, TOP_W, 17, RGBA(0x40, 0x10, 0x18, 0xE0));
+		gfx_text_fit(6, y - 1, TS_SMALL, COL_ERROR, AL_LEFT, TOP_W - 12, lab);
+	} else if (g->mesh_ready) {
+		char st[160];
+		int tot = (g->built_n - 1) * (g->built_n - 1) * 2;
+		snprintf(st, sizeof st, "Malla %dx%d  %d tri\xC3\xA1ngulos  %llu ms", g->built_n, g->built_n, g->info.nidx / 3,
+		         (unsigned long long)g->compute_ms);
+		gfx_text(6, y, 0.36f, COL_DIM, AL_LEFT, st);
+		st[0] = 0;
+		if (grid.undefined) snprintf(st + strlen(st), sizeof st - strlen(st), "%d pts no definidos  ", grid.undefined);
+		if (grid.range_clipped) snprintf(st + strlen(st), sizeof st - strlen(st), "valores extremos recortados  ");
+		if (g->info.dropped_tris && g->info.dropped_tris < tot) snprintf(st + strlen(st), sizeof st - strlen(st), "%d huecos/saltos", g->info.dropped_tris);
+		if (g->info.dropped_tris >= tot) snprintf(st, sizeof st, "La superficie no est\xC3\xA1 definida en el dominio");
+		if (st[0]) gfx_text(6, y - 13, 0.36f, COL_WARN, AL_LEFT, st);
+	}
+	if (g->computing) {
+		float p = (float)grid.rows_done / grid.n;
+		gfx_round_rect(100, 100, 200, 40, 6, RGBA(0x0B, 0x0E, 0x14, 0xE8));
+		snprintf(lab, sizeof lab, "Calculando malla... %d%%  (B: cancelar)", (int)(p * 100));
+		gfx_text(200, 104, TS_SMALL, COL_TEXT, AL_CENTER, lab);
+		gfx_rect(110, 124, 180, 8, COL_PANEL2);
+		gfx_rect(110, 124, 180 * p, 8, COL_ACCENT);
+	}
+	if (!render_ok) gfx_text(200, 120, TS_NORMAL, COL_ERROR, AL_CENTER, "No se pudo iniciar el render 3D");
+	char title[128];
+	snprintf(title, sizeof title, "Gr\xC3\xA1" "fica 3D   z = %s", a->cfg.surf_expr);
+	gfx_rect(0, 0, TOP_W, 18, COL_PANEL);
+	draw_status_bar(a, title);
+	if (a->cfg.stereo) gfx_text(TOP_W - 120, 1, TS_SMALL, COL_OK, AL_RIGHT, "3D");
+}
+
+void g3_draw_bottom(App *a)
+{
+	Graph3DState *g = &a->g3;
+	draw_tabs(a);
+	gfx_rect(0, ROW1, BOT_W, 26, COL_PANEL2);
+	gfx_text(6, ROW1 + 5, TS_NORMAL, COL_ACCENT, AL_LEFT, "z =");
+	gfx_text_fit(36, ROW1 + 5, TS_NORMAL, g->err ? COL_ERROR : COL_TEXT, AL_LEFT, BOT_W - 42, a->cfg.surf_expr);
+	char d[128], b1[20], b2[20], b3[20], b4[20];
+	fmt_double(a->cfg.dom.xmin, 4, b1, sizeof b1); fmt_double(a->cfg.dom.xmax, 4, b2, sizeof b2);
+	fmt_double(a->cfg.dom.ymin, 4, b3, sizeof b3); fmt_double(a->cfg.dom.ymax, 4, b4, sizeof b4);
+	snprintf(d, sizeof d, "x: [%s, %s]   y: [%s, %s]", b1, b2, b3, b4);
+	gfx_rect(0, ROW2, BOT_W, 24, COL_PANEL);
+	gfx_text(6, ROW2 + 5, TS_SMALL, COL_DIM, AL_LEFT, "Dominio");
+	gfx_text_fit(64, ROW2 + 5, TS_SMALL, COL_TEXT, AL_LEFT, BOT_W - 70, d);
+	char m[16];
+	gfx_text(6, ROW3 + 6, TS_SMALL, COL_DIM, AL_LEFT, "Malla");
+	draw_button(70, ROW3, 34, 26, "-", KEY_CTL_BG, COL_TEXT, false);
+	snprintf(m, sizeof m, "%d", a->cfg.mesh_n);
+	gfx_text(122, ROW3 + 5, TS_NORMAL, COL_TEXT, AL_CENTER, m);
+	draw_button(140, ROW3, 34, 26, "+", KEY_CTL_BG, COL_TEXT, false);
+	gfx_text(186, ROW3 + 6, TS_SMALL, COL_DIM, AL_LEFT, "Altura");
+	draw_button(236, ROW3, 34, 26, "-", KEY_CTL_BG, COL_TEXT, false);
+	draw_button(282, ROW3, 34, 26, "+", KEY_CTL_BG, COL_TEXT, false);
+	draw_button(2, ROW4, 77, 30, a->cfg.stereo ? "Est\xC3\xA9reo: s\xC3\xAD" : "Est\xC3\xA9reo: no", a->cfg.stereo ? KEY_OP_BG : KEY_CTL_BG, COL_TEXT, false);
+	draw_button(81, ROW4, 77, 30, "C\xC3\xA1mara inicial", KEY_CTL_BG, COL_TEXT, false);
+	draw_button(160, ROW4, 77, 30, "Recalcular", KEY_CTL_BG, COL_TEXT, false);
+	draw_button(239, ROW4, 79, 30, "Ejemplo", KEY_FN_BG, COL_TEXT, false);
+	gfx_rect(4, PAD_Y, BOT_W - 8, 220 - PAD_Y - 2, COL_BG2);
+	gfx_frame(4, PAD_Y, BOT_W - 8, 220 - PAD_Y - 2, 1, COL_LINE);
+	gfx_text(BOT_W / 2, PAD_Y + 26, TS_SMALL, COL_FAINT, AL_CENTER, "Arrastra aqu\xC3\xAD para girar la superficie");
+	gfx_text(BOT_W / 2, PAD_Y + 42, 0.36f, COL_FAINT, AL_CENTER, "Azul: z < 0    Blanco: z = 0    Rojo: z > 0");
+	draw_hints("Circle:girar  +:desplazar  X/Y:zoom  A:editar  B:cancelar  SEL:c\xC3\xA1mara");
+}
