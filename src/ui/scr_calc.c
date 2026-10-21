@@ -188,9 +188,17 @@ void calc_update(App *a, const Input *in)
 	}
 }
 
+static void calc_draw_history(App *a);
+
 void calc_draw_top(App *a)
 {
+	calc_draw_history(a);
+	// la barra de estado se dibuja al final: tapa las entradas que suben por arriba
 	draw_status_bar(a, "Calculadora");
+}
+
+static void calc_draw_history(App *a)
+{
 	float bottom = SCR_H - 4;
 	// línea actual con vista previa
 	CalcState *c = &a->calc;

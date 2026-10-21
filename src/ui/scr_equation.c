@@ -1,4 +1,4 @@
-// Modo ecuaciones: una ecuación en una variable o un sistema lineal n x n.
+// Modo ecuaciones: una ecuaciÃ³n en una variable o un sistema lineal n x n.
 #include "ui/app.h"
 #include "ui/theme.h"
 #include "platform/gfx.h"
@@ -30,7 +30,7 @@ static bool cell_value(App *a, const char *src, Num *out, char *msg, size_t n)
 {
 	CalcResult r;
 	calc_execute(src, &a->cfg.s, &a->st, app_scratch(), &r);
-	if (r.err) { snprintf(msg, n, "'%s': %s", src, r.msg); return false; }
+	if (r.err) { snprintf(msg, n, "'%.24s': %.60s", src, r.msg); return false; }
 	if (r.v.kind != VAL_NUM || r.v.n.kind == NUM_COMPLEX) { snprintf(msg, n, "'%s' no es un n\xC3\xBAmero real", src); return false; }
 	*out = r.v.n;
 	return true;
@@ -139,7 +139,7 @@ static float cell_w(int n) { return (BOT_W - 8.0f) / (n + 1); }
 void eq_update(App *a, const Input *in)
 {
 	EqState *e = &a->eq;
-	if (in->down & KEY_SELECT) {   // alterna ecuación / sistema
+	if (in->down & KEY_SELECT) {   // alterna ecuaciÃ³n / sistema
 		e->system = !e->system;
 		return;
 	}
@@ -205,7 +205,7 @@ static void draw_single_top(App *a)
 	EqState *e = &a->eq;
 	gfx_text(10, 24, TS_SMALL, COL_DIM, AL_LEFT, "Ecuaci\xC3\xB3n");
 	gfx_text_fit(10, 38, TS_LARGE, COL_TEXT, AL_LEFT, TOP_W - 20, e->text);
-	char line[160];
+	char line[400];
 	if (e->err) {
 		gfx_text_fit(10, 70, TS_NORMAL, COL_ERROR, AL_LEFT, TOP_W - 20, e->msg);
 		return;
@@ -224,24 +224,22 @@ static void draw_single_top(App *a)
 	}
 	for (int i = 0; i < s->nroots && y < SCR_H - 30; i++) {
 		const EqRoot *r = &s->roots[i];
-		char v[128];
+		char v[200];
 		root_text(a, r, v, sizeof v);
-		bool show_exact = r->exact;
-		snprintf(line, sizeof line, "%s%s%d %s %s", e->var, s->nroots > 1 ? "" : "", i + 1,
-		         show_exact ? "=" : "= aprox.", v);
-		if (s->nroots == 1) snprintf(line, sizeof line, "%s %s %s", e->var, show_exact ? "=" : "= aprox.", v);
+		const char *rel = r->exact ? "=" : "= aprox.";
+		if (s->nroots == 1) snprintf(line, sizeof line, "%s %s %s", e->var, rel, v);
+		else snprintf(line, sizeof line, "%s%d %s %s", e->var, i + 1, rel, v);
 		gfx_text_fit(18, y, TS_LARGE, COL_TEXT, AL_LEFT, TOP_W - 120, line);
 		const char *tag = r->exact ? "exacta" : "aproximada";
 		gfx_text(TOP_W - 10, y + 4, TS_SMALL, r->exact ? COL_OK : COL_WARN, AL_RIGHT, tag);
 		y += 21;
-		if (r->exact && (!num_is_rational(&r->re) || r->complex) && !(r->complex && num_is_zero(&r->re) && 0)) {
+		if (r->exact && !r->complex && !num_is_rational(&r->re)) {
+			// raÃ­z exacta irracional (p.ej. âˆš2): se aÃ±ade su valor decimal
 			char d[96];
-			if (!r->complex) {
-				fmt_num(&r->re, &a->cfg.s, true, false, d, sizeof d);
-				snprintf(line, sizeof line, "aprox. %s", d);
-				gfx_text(30, y - 2, TS_SMALL, COL_DIM, AL_LEFT, line);
-				y += 13;
-			}
+			fmt_num(&r->re, &a->cfg.s, true, false, d, sizeof d);
+			snprintf(line, sizeof line, "aprox. %s", d);
+			gfx_text(30, y - 2, TS_SMALL, COL_DIM, AL_LEFT, line);
+			y += 13;
 		} else if (!r->exact) {
 			char rs[24];
 			fmt_double(r->residual, 2, rs, sizeof rs);
@@ -259,7 +257,7 @@ static void draw_system_top(App *a)
 	int n = e->n;
 	gfx_text(10, 22, TS_SMALL, COL_DIM, AL_LEFT, "Sistema lineal");
 	float y = 38;
-	char line[200];
+	char line[400];
 	for (int r = 0; r < n; r++) {
 		size_t L = 0;
 		line[0] = 0;

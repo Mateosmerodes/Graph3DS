@@ -6,6 +6,9 @@
 #include <citro2d.h>
 #include <stdbool.h>
 
+// tiempo en microsegundos (contador de ciclos del ARM11)
+static inline u64 now_us(void) { return (u64)(svcGetSystemTick() / CPU_TICKS_PER_USEC); }
+
 #define TOP_W 400
 #define BOT_W 320
 #define SCR_H 240

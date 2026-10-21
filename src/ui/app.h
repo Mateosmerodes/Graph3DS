@@ -50,7 +50,7 @@ typedef struct {
 	int sel;                  // función seleccionada
 	double cur_x;             // cursor de trazado (coordenada x)
 	bool cursor_on;
-	u64 last_ms;              // tiempo del último muestreo (medido)
+	u64 last_us;              // tiempo del último muestreo (medido)
 	long last_evals;
 } Graph2DState;
 
@@ -64,7 +64,7 @@ typedef struct {
 	bool need_upload;
 	float yaw, pitch, dist, panx, pany;
 	SurfMeshInfo info;
-	u64 t_start, compute_ms;
+	u64 t_start, compute_us;
 	int built_n;
 } Graph3DState;
 
@@ -125,7 +125,9 @@ typedef struct App {
 	int save_timer;
 	char data_dir[64];
 	float fps;
-	u64 frame_ms;             // duración medida del último fotograma (CPU)
+	u64 frame_us;             // CPU del último fotograma (sin esperar vsync)
+	float cpu_avg_ms;         // media móvil del tiempo de CPU por fotograma
+	float cpu_max_ms;         // máximo reciente
 } App;
 
 // --- app.c ---

@@ -1,0 +1,75 @@
+# Arquitectura
+
+## Estructura
+
+```
+src/
+  core/      g3.h (límites, errores, arena), num (escalar exacto/real/complejo), value (matrices),
+             builtins (tabla de funciones y funciones reales compartidas), eval (evaluador del AST),
+             symbols (variables/funciones de usuario), format (texto), fexpr (compilador rápido)
+  parser/    parser (léxico + sintáctico), ast_print (AST -> texto)
+  math/      rational (int64 con detección de desbordamiento), cplx, matrix, numeric
+             (Ridders, Gauss-Kronrod, bisección, Newton, búsqueda de raíces), equation, symdiff
+  graph2d/   plot2d (vista, muestreo adaptativo, discontinuidades)  [C puro]
+  graph3d/   surface (malla, rango robusto, color, triángulos) [C puro]
+             render3d + surface.v.pica (citro3d)                    [3DS]
+  storage/   history (búfer circular), persist (defs/config)       [C puro]
+  ui/        app (estado, despacho, sesión de edición, widgets), keyboard, editor [puro],
+             scr_calc, scr_graph2d, scr_graph3d, scr_equation, scr_matrix, scr_lists (menús)
+  platform/  main (bucle), gfx (citro2d), input (HID)               [3DS]
+tests/       pruebas del motor y módulos puros (gcc del host)
+tools/       make_icon.py
+assets/      icon.png
+```
+
+Todo lo marcado como puro (core, parser, math, plot2d, surface, storage, editor) compila sin
+libctru y se prueba en el PC. La interfaz depende del motor, nunca al revés.
+
+## Flujo de una operación
+
+1. `parse_stmt` convierte el texto en `Stmt` (expresión, asignación, definición o ecuación) con
+   un AST en una **arena** temporal (sin `malloc` por nodo, sin fugas: se reinicia en cada uso).
+2. `eval_node` recorre el AST con un `EvalCtx` (ajustes, tabla de símbolos, locales, contador de
+   pasos y profundidad). Cada nodo produce un `Value` (escalar `Num`, matriz o texto).
+3. `Num` intenta mantener la forma exacta `(p/q)·√r·π^k` con enteros de 64 bits; ante
+   desbordamiento o formas incompatibles pasa a `double` (marcado como aproximado).
+4. El resultado se formatea (`fmt_value`) y se guarda en el historial como texto.
+
+Las gráficas usan **el mismo analizador y las mismas funciones reales** (`rf_unary`,
+`rf_binary`), pero compilan el AST a código de pila sobre `double` (`fexpr`) para evaluar miles
+de puntos por fotograma. Las funciones de usuario se insertan en línea (con límite de
+anidamiento) y las variables se pliegan como constantes.
+
+## Registro de decisiones técnicas
+
+| # | Decisión | Motivo |
+|---|---|---|
+| D1 | devkitPro (devkitARM r68, libctru 2.7.0, citro2d/citro3d) instalado con pacman en un MSYS2 propio | Es el ecosistema oficial; el instalador gráfico de 2018 está desfasado; MSYS2 no requiere administrador |
+| D2 | C11 en lugar de C++ | Control de memoria, compilación simple con las reglas oficiales, mismo código en el host para pruebas |
+| D3 | Motor propio en vez de una biblioteca simbólica | No hay CAS mantenido y ligero para ARM11; las necesidades (racionales, √, π, derivación) caben en ~3000 líneas verificables |
+| D4 | Forma exacta `(p/q)·√r·π^k` con int64 | Cubre fracciones, raíces simplificadas y múltiplos de π (trigonometría exacta en múltiplos de π/12) sin aritmética de precisión arbitraria |
+| D5 | Complejos en `double` (no exactos) | Simplicidad; los resultados complejos se marcan como aproximados |
+| D6 | Matrices de `Num` | La eliminación gaussiana es exacta con fracciones y cae a decimal solo si desborda |
+| D7 | Arena por evaluación + límites (nodos, profundidad, pasos) | Sin fugas ni fragmentación; ninguna expresión puede bloquear la consola |
+| D8 | Multiplicación implícita con la misma precedencia que `*` | Convención de las calculadoras TI; documentada (`1/2x = x/2`) |
+| D9 | Compilador `fexpr` para gráficas | Evaluar el AST con `Num` es lento para miles de puntos; se mantiene la semántica usando las mismas funciones reales |
+| D10 | Muestreo 2D por columna + subdivisión hasta 1/64 px; salto > 8 px a esa escala = discontinuidad | Corta asíntotas (`1/x`, `tan`) y saltos (`floor`) sin unir ramas; presupuesto de 60 000 evaluaciones por función |
+| D11 | citro3d con shader propio (posición + color) y sombreado en CPU | La PICA200 no tiene la canalización de OpenGL; el color por vértice basta y es estable |
+| D12 | Ejes 3D como cintas de triángulos | La PICA200 no dibuja líneas |
+| D13 | Malla calculada por filas en ~10 ms por fotograma | Interfaz reactiva, barra de progreso y cancelación (B) |
+| D14 | Estéreo solo en el modo 3D y con interruptor | Pedido en el enunciado; con `Mtx_PerspStereoTilt` y dos objetivos de render |
+| D15 | Persistencia en texto (`defs.txt` re-ejecutable) | Sencillo, editable, sin versión binaria; exactitud preservada |
+| D16 | Marca de aproximación "aprox." en lugar de `≈` o `~` | La fuente del emulador no tiene esos glifos; no se puede verificar la de la consola |
+| D17 | Pruebas sin dependencias (marco propio en `tests/test.h`) | Reproducible con cualquier gcc |
+
+## Errores corregidos durante el desarrollo (verificados)
+
+- Orden de evaluación de argumentos: `chk(c, f(&r), r)` leía `r` antes de calcularlo (fallo de
+  segmentación con matrices). Ahora los ayudantes reciben punteros.
+- `__int128` no existe en ARM de 32 bits: comparación racional exacta por fracciones continuas.
+- `f(x) = ...` con nombre predefinido (`cos(x) = x`) se trataba como definición: ahora es ecuación.
+- Newton se estancaba en raíces múltiples: el paso de la derivada numérica se adapta al último paso.
+- citro3d: `C3D_GetBufInfo()` marca el estado como modificado; sin volver a llamarlo, la malla
+  se dibujaba con el búfer de los ejes.
+- citro2d no restaura la mezcla alfa: si el render 3D la cambia, el texto sale como bloques.
+- `ed_set` dejaba un byte inicial UTF-8 suelto al truncar (detectado por las pruebas).

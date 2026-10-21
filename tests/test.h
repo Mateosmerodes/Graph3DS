@@ -9,7 +9,8 @@
 extern int t_pass, t_fail;
 extern const char *t_suite;
 
-#define SUITE(name) (t_suite = (name), printf("== %s\n", name))
+void t_suite_begin(const char *name);
+#define SUITE(name) t_suite_begin(name)
 
 #define CHECK(cond) do { \
 	if (cond) t_pass++; \

@@ -1,0 +1,30 @@
+== parser
+   -> 32 superadas, 0 fallidas
+== aritmetica
+   -> 81 superadas, 0 fallidas
+== exactos y fracciones
+   -> 55 superadas, 0 fallidas
+== complejos
+   -> 30 superadas, 0 fallidas
+== matrices y vectores
+   -> 43 superadas, 0 fallidas
+== ecuaciones
+   -> 49 superadas, 0 fallidas
+== derivadas e integrales
+   -> 30 superadas, 0 fallidas
+== variables y funciones
+   -> 34 superadas, 0 fallidas
+== graficas: evaluador compilado
+   -> 31 superadas, 0 fallidas
+== graficas 2D: muestreo
+   -> 19 superadas, 0 fallidas
+== graficas 3D: superficies
+   -> 21 superadas, 0 fallidas
+== persistencia: historial
+   -> 12 superadas, 0 fallidas
+== persistencia: definiciones y configuracion
+   -> 23 superadas, 0 fallidas
+== editor de expresiones
+   -> 11 superadas, 0 fallidas
+
+RESUMEN: 471 superadas, 0 fallidas (167 ms)

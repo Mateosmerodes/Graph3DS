@@ -52,7 +52,7 @@ static void resample(App *a)
 {
 	Graph2DState *g = &a->g2;
 	if (!g->compiled) compile_all(a);
-	u64 t0 = osGetTime();
+	u64 t0 = now_us();
 	g->last_evals = 0;
 	for (int i = 0; i < GRAPH_SLOTS; i++) {
 		traces[i].n = 0;
@@ -60,7 +60,7 @@ static void resample(App *a)
 		plot_sample(&g->prog[i], &a->cfg.view, TOP_W, PLOT_H, 60000, &traces[i]);
 		g->last_evals += traces[i].evals;
 	}
-	g->last_ms = osGetTime() - t0;
+	g->last_us = now_us() - t0;
 	g->dirty = false;
 }
 
@@ -330,6 +330,10 @@ void g2_draw_top(App *a)
 		gfx_text(TOP_W - 9, ey - 1, 0.36f, c, AL_RIGHT, m);
 		ey -= 14;
 	}
+	// tiempo medido del último muestreo (para evaluar el rendimiento)
+	char perf[48];
+	snprintf(perf, sizeof perf, "muestreo %.1f ms, %ld eval.", g->last_us / 1000.0, g->last_evals);
+	gfx_text(4, SCR_H - 13, 0.32f, COL_FAINT, AL_LEFT, perf);
 	char title[96];
 	snprintf(title, sizeof title, "Gr\xC3\xA1" "fica 2D   x:[%.3g, %.3g]  y:[%.3g, %.3g]", v->xmin, v->xmax, v->ymin, v->ymax);
 	draw_status_bar(a, title);
@@ -360,8 +364,5 @@ void g2_draw_bottom(App *a)
 	float bw = (BOT_W - 12) / 5.0f;
 	for (int b = 0; b < 5; b++)
 		draw_button(2 + b * (bw + 2), TOOL_Y + 2, bw, 30, tools[b], b == 4 ? KEY_OP_BG : KEY_CTL_BG, COL_TEXT, false);
-	char h[128];
-	snprintf(h, sizeof h, "Circle:mover  +:cursor/funci\xC3\xB3n  X/Y:zoom  A:editar  B:on/off  SEL:inicio  (%llums)",
-	         (unsigned long long)g->last_ms);
-	draw_hints(h);
+	draw_hints("Circle:mover +:cursor/funci\xC3\xB3n X/Y:zoom A:editar B:on/off SEL:inicio");
 }

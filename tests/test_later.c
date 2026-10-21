@@ -6,6 +6,7 @@
 #include "graph3d/surface.h"
 #include "storage/history.h"
 #include "storage/persist.h"
+#include "ui/editor.h"
 #include <stdlib.h>
 
 static FxProg P;
@@ -283,4 +284,48 @@ void test_storage(void)
 	remove(cp);
 	CHECK(!config_load(&c2, tmp_path("no_existe_g3.txt")));
 	th_reset();
+}
+
+void test_editor(void)
+{
+	SUITE("editor de expresiones");
+	static Editor e;
+	ed_clear(&e);
+	CHECK(e.len == 0 && e.cur == 0);
+	ed_insert(&e, "sin(");
+	ed_insert(&e, "x");
+	ed_insert(&e, ")");
+	CHECK_STR(e.buf, "sin(x)");
+	ed_left(&e);
+	ed_left(&e);
+	ed_insert(&e, "2");
+	CHECK_STR(e.buf, "sin(2x)");
+	ed_backspace(&e);
+	CHECK_STR(e.buf, "sin(x)");
+	// UTF-8: el cursor y el borrado tratan "π" (2 bytes) y "√" (3 bytes) como un carácter
+	ed_set(&e, "2\xCF\x80+\xE2\x88\x9A");
+	CHECK(e.cur == e.len && e.len == 7);
+	ed_backspace(&e);
+	CHECK_STR(e.buf, "2\xCF\x80+");
+	ed_left(&e);
+	ed_left(&e);
+	CHECK(e.cur == 1);
+	ed_right(&e);
+	CHECK(e.cur == 3);
+	ed_home(&e);
+	ed_backspace(&e);
+	CHECK(e.cur == 0 && e.len == 4);
+	// límite de longitud
+	ed_clear(&e);
+	int n = 0;
+	while (ed_insert(&e, "12345678")) n++;
+	CHECK(e.len <= G3_EXPR_MAX && n == G3_EXPR_MAX / 8);
+	// ed_set trunca sin partir un carácter UTF-8
+	char big[G3_EXPR_MAX + 8];
+	memset(big, 'a', sizeof big);
+	big[G3_EXPR_MAX - 1] = (char)0xCF;
+	big[G3_EXPR_MAX] = (char)0x80;
+	big[G3_EXPR_MAX + 1] = 0;
+	ed_set(&e, big);
+	CHECK(e.len == G3_EXPR_MAX - 1);
 }

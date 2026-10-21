@@ -465,7 +465,7 @@ void ov_draw_top(App *a)
 		gfx_text(TOP_W / 2, 136, TS_SMALL, COL_DIM, AL_CENTER, b);
 		snprintf(b, sizeof b, "Memoria libre (heap lineal): %lu KB", (unsigned long)(linearSpaceFree() / 1024));
 		gfx_text(TOP_W / 2, 152, TS_SMALL, COL_DIM, AL_CENTER, b);
-		snprintf(b, sizeof b, "Fotograma (CPU): %llu ms", (unsigned long long)a->frame_ms);
+		snprintf(b, sizeof b, "CPU por fotograma: %.2f ms (media), %.2f ms (m\xC3\xA1x.)", a->cpu_avg_ms, a->cpu_max_ms);
 		gfx_text(TOP_W / 2, 168, TS_SMALL, COL_DIM, AL_CENTER, b);
 		gfx_text(TOP_W / 2, 210, 0.36f, COL_FAINT, AL_CENTER, "Homebrew no oficial. Licencia MIT. Hecho con devkitPro/libctru/citro2d/citro3d.");
 		break;

@@ -15,12 +15,19 @@ int main(void)
 	app_init(&app);
 	Input in = {0};
 	while (aptMainLoop() && !app.quit) {
-		u64 t0 = osGetTime();
+		u64 t0 = now_us();
 		input_scan(&in);
 		app_update(&app, &in);
-		gfx_frame_begin();
+		u64 t1 = now_us();
+		gfx_frame_begin();                 // puede esperar a la sincronía vertical
+		u64 t2 = now_us();
 		app_draw(&app);
-		app.frame_ms = osGetTime() - t0;   // CPU de actualización + envío de órdenes
+		// tiempo de CPU (lógica + preparación del dibujo), sin la espera de vsync
+		app.frame_us = (t1 - t0) + (now_us() - t2);
+		float ms = app.frame_us / 1000.0f;
+		app.cpu_avg_ms = app.cpu_avg_ms * 0.95f + ms * 0.05f;
+		app.cpu_max_ms = app.cpu_max_ms * 0.995f;
+		if (ms > app.cpu_max_ms) app.cpu_max_ms = ms;
 		gfx_frame_end();
 	}
 	app_shutdown(&app);

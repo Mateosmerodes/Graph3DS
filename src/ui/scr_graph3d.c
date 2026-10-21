@@ -36,7 +36,7 @@ static void start_compute(App *a)
 	}
 	surf_begin(&grid, a->cfg.mesh_n);
 	g->computing = true;
-	g->t_start = osGetTime();
+	g->t_start = now_us();
 }
 
 static void finish_compute(App *a)
@@ -48,7 +48,7 @@ static void finish_compute(App *a)
 	g->mesh_ready = true;
 	g->computing = false;
 	g->built_n = grid.n;
-	g->compute_ms = osGetTime() - g->t_start;
+	g->compute_us = now_us() - g->t_start;
 }
 
 static void on_edit_expr(App *a, const char *text, int tag)
@@ -216,7 +216,7 @@ void g3_draw_top(App *a, int eye, float iod)
 	if (render_ok) r3d_draw(&cam, iod, g->mesh_ready && !g->err);
 	// etiquetas de los ejes (proyectadas)
 	float sx, sy;
-	char b1[24], b2[24], lab[64];
+	char b1[24], b2[24], lab[160];
 	float zs = a->cfg.zscale;
 	if (r3d_project(&cam, 1.22f, -1, -zs, &sx, &sy)) gfx_text(sx, sy - 7, TS_SMALL, RGB(0xF2, 0x66, 0x59), AL_CENTER, "x");
 	if (r3d_project(&cam, -1, 1.22f, -zs, &sx, &sy)) gfx_text(sx, sy - 7, TS_SMALL, RGB(0x73, 0xE6, 0x73), AL_CENTER, "y");
@@ -239,8 +239,8 @@ void g3_draw_top(App *a, int eye, float iod)
 	} else if (g->mesh_ready) {
 		char st[160];
 		int tot = (g->built_n - 1) * (g->built_n - 1) * 2;
-		snprintf(st, sizeof st, "Malla %dx%d  %d tri\xC3\xA1ngulos  %llu ms", g->built_n, g->built_n, g->info.nidx / 3,
-		         (unsigned long long)g->compute_ms);
+		snprintf(st, sizeof st, "Malla %dx%d  %d tri\xC3\xA1ngulos  %.0f ms", g->built_n, g->built_n, g->info.nidx / 3,
+		         g->compute_us / 1000.0);
 		gfx_text(6, y, 0.36f, COL_DIM, AL_LEFT, st);
 		st[0] = 0;
 		if (grid.undefined) snprintf(st + strlen(st), sizeof st - strlen(st), "%d pts no definidos  ", grid.undefined);
@@ -258,11 +258,10 @@ void g3_draw_top(App *a, int eye, float iod)
 		gfx_rect(110, 124, 180 * p, 8, COL_ACCENT);
 	}
 	if (!render_ok) gfx_text(200, 120, TS_NORMAL, COL_ERROR, AL_CENTER, "No se pudo iniciar el render 3D");
-	char title[128];
-	snprintf(title, sizeof title, "Gr\xC3\xA1" "fica 3D   z = %s", a->cfg.surf_expr);
+	char title[320];
+	snprintf(title, sizeof title, "Gr\xC3\xA1" "fica 3D%s   z = %s", a->cfg.stereo ? " [est\xC3\xA9reo]" : "", a->cfg.surf_expr);
 	gfx_rect(0, 0, TOP_W, 18, COL_PANEL);
 	draw_status_bar(a, title);
-	if (a->cfg.stereo) gfx_text(TOP_W - 120, 1, TS_SMALL, COL_OK, AL_RIGHT, "3D");
 }
 
 void g3_draw_bottom(App *a)
@@ -295,6 +294,7 @@ void g3_draw_bottom(App *a)
 	gfx_rect(4, PAD_Y, BOT_W - 8, 220 - PAD_Y - 2, COL_BG2);
 	gfx_frame(4, PAD_Y, BOT_W - 8, 220 - PAD_Y - 2, 1, COL_LINE);
 	gfx_text(BOT_W / 2, PAD_Y + 26, TS_SMALL, COL_FAINT, AL_CENTER, "Arrastra aqu\xC3\xAD para girar la superficie");
-	gfx_text(BOT_W / 2, PAD_Y + 42, 0.36f, COL_FAINT, AL_CENTER, "Azul: z < 0    Blanco: z = 0    Rojo: z > 0");
+	gfx_text(BOT_W / 2, PAD_Y + 42, 0.36f, COL_FAINT, AL_CENTER, "Si el rango cruza z = 0: azul < 0, blanco = 0, rojo > 0");
+	gfx_text(BOT_W / 2, PAD_Y + 56, 0.36f, COL_FAINT, AL_CENTER, "Huecos: puntos no definidos o saltos bruscos");
 	draw_hints("Circle:girar  +:desplazar  X/Y:zoom  A:editar  B:cancelar  SEL:c\xC3\xA1mara");
 }

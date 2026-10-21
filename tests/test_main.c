@@ -3,6 +3,21 @@
 
 int t_pass = 0, t_fail = 0;
 const char *t_suite = "";
+static int s_pass, s_fail;
+
+static void suite_end(void)
+{
+	if (t_suite[0]) printf("   -> %d superadas, %d fallidas\n", t_pass - s_pass, t_fail - s_fail);
+}
+
+void t_suite_begin(const char *name)
+{
+	suite_end();
+	t_suite = name;
+	s_pass = t_pass;
+	s_fail = t_fail;
+	printf("== %s\n", name);
+}
 
 void test_parser(void);
 void test_arith(void);
@@ -14,6 +29,7 @@ void test_calculus(void);
 void test_symbols(void);
 void test_graph(void);
 void test_storage(void);
+void test_editor(void);
 
 int main(void)
 {
@@ -29,6 +45,8 @@ int main(void)
 	test_symbols();
 	test_graph();
 	test_storage();
+	test_editor();
+	suite_end();
 	double ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
 	printf("\nRESUMEN: %d superadas, %d fallidas (%.0f ms)\n", t_pass, t_fail, ms);
 	return t_fail ? 1 : 0;

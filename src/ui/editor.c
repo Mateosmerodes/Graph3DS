@@ -13,15 +13,17 @@ void ed_set(Editor *e, const char *s)
 {
 	g3_strlcpy(e->buf, s, sizeof e->buf);
 	e->len = (int)strlen(e->buf);
-	// no dejar un carácter UTF-8 partido al truncar
-	while (e->len > 0 && is_cont(e->buf[e->len - 1])) {
+	// no dejar un carácter UTF-8 partido al truncar: se localiza el inicio del
+	// último carácter y se elimina si le faltan bytes de continuación
+	if (e->len > 0) {
 		int st = e->len - 1;
 		while (st > 0 && is_cont(e->buf[st])) st--;
 		unsigned char lead = (unsigned char)e->buf[st];
-		int need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
-		if (e->len - st >= need) break;
-		e->len = st;
-		e->buf[st] = 0;
+		int need = lead < 0x80 ? 1 : lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+		if (e->len - st < need) {
+			e->len = st;
+			e->buf[st] = 0;
+		}
 	}
 	e->cur = e->len;
 }
