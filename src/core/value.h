@@ -21,7 +21,8 @@ typedef enum { VAL_NUM = 0, VAL_MAT, VAL_TEXT, VAL_EXPR, VAL_SMAT } ValKind;
 
 typedef struct {
 	uint8_t kind;
-	bool sym_approx;      // VAL_EXPR/VAL_SMAT con algún coeficiente aproximado
+	bool sym_approx;
+	uint8_t cfmt;         // formato complejo forzado: 0 ninguno, 1 rectangular, 2 polar      // VAL_EXPR/VAL_SMAT con algún coeficiente aproximado
 	Num n;
 	Matrix *m;            // VAL_MAT (memoria de la arena o del propietario)
 	const char *text;     // VAL_TEXT

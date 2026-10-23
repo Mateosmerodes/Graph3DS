@@ -1,5 +1,6 @@
 #include "math/equation.h"
 #include "math/numeric.h"
+#include "math/eigen.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -50,7 +51,7 @@ static bool poly_rec(EvalCtx *c, const Node *n, const char *var, Poly *out)
 	if (!ast_uses(n, var)) {
 		// subexpresión constante: se evalúa (debe ser escalar real o exacto)
 		Value v = eval_node(c, n);
-		if (c->err || v.kind != VAL_NUM || v.n.kind == NUM_COMPLEX) return false;
+		if (c->err || v.kind != VAL_NUM) return false;   // se admiten coeficientes complejos
 		p_zero(out);
 		out->c[0] = v.n;
 		return true;
@@ -119,9 +120,11 @@ static void add_exact_root(EqSolution *o, Num re, Num im, bool complex)
 	if (o->nroots >= EQ_MAX_ROOTS) return;
 	EqRoot *r = &o->roots[o->nroots++];
 	r->re = re;
+	r->re2 = num_int(0);
 	r->im = im;
 	r->complex = complex;
 	r->exact = re.kind == NUM_EXACT && im.kind == NUM_EXACT;
+	r->mult = 1;
 	r->residual = 0;
 }
 
@@ -208,9 +211,33 @@ G3Err eq_solve(EvalCtx *c, const Node *lhs, const Node *rhs, const char *var,
 		return solve_poly(c, o);
 	}
 	int deg;
-	if (eq_poly(c, f, var, o->coef, 2, &deg)) {
+	if (eq_poly(c, f, var, o->coef, 4, &deg)) {
 		o->degree = deg;
-		return solve_poly(c, o);
+		bool cplx = false;
+		for (int k = 0; k <= deg; k++) if (o->coef[k].kind == NUM_COMPLEX) cplx = true;
+		if (deg <= 2 && !cplx) {
+			G3Err e = solve_poly(c, o);
+			for (int i = 0; i < o->nroots; i++) o->roots[i].mult = 1;
+			if (o->nroots == 1 && deg == 2) o->roots[0].mult = 2;   // raíz doble
+			return e;
+		}
+		PolyRoots pr;
+		G3Err e = poly_roots_num(o->coef, deg, c->set, &pr);
+		if (e) return e;
+		for (int i = 0; i < pr.count && o->nroots < EQ_MAX_ROOTS; i++) {
+			EqRoot *r = &o->roots[o->nroots++];
+			r->re = pr.r[i].re;
+			r->re2 = pr.r[i].re2;
+			r->im = pr.r[i].im;
+			r->complex = pr.r[i].complex;
+			r->exact = pr.r[i].exact;
+			r->mult = pr.r[i].mult;
+			r->residual = pr.r[i].residual;
+		}
+		o->status = EQ_SOLVED;
+		snprintf(o->method, sizeof o->method, "Polinomio de grado %d%s: %.40s", deg, cplx ? " (coef. complejos)" : "", pr.method);
+		if (pr.any_numeric) snprintf(o->note, sizeof o->note, "Ra\xC3\xAD" "ces num\xC3\xA9ricas verificadas por sustituci\xC3\xB3n");
+		return E_OK;
 	}
 	if (c->err) return c->err;
 

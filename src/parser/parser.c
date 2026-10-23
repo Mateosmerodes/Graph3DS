@@ -12,7 +12,7 @@ typedef enum {
 	T_END, T_NUM, T_IDENT,
 	T_PLUS, T_MINUS, T_STAR, T_SLASH, T_CARET,
 	T_LP, T_RP, T_LB, T_RB, T_COMMA, T_SEMI,
-	T_BANG, T_PCT, T_DEGREE, T_SQRT, T_SQUARE, T_EQ, T_DEFINE,
+	T_BANG, T_PCT, T_DEGREE, T_SQRT, T_SQUARE, T_EQ, T_DEFINE, T_ANGLE,
 } TokType;
 
 typedef struct {
@@ -130,6 +130,7 @@ static bool lex(P *p, const char *src)
 		if (c == 0xC3 && s[i + 1] == 0xB7) { t->type = T_SLASH; i += 2; p->n++; continue; } // ÷
 		if (c == 0xC2 && s[i + 1] == 0xB7) { t->type = T_STAR; i += 2; p->n++; continue; } // ·
 		if (c == 0xE2 && s[i + 1] == 0x88 && s[i + 2] == 0x9A) { t->type = T_SQRT; i += 3; p->n++; continue; } // √
+		if (c == 0xE2 && s[i + 1] == 0x88 && s[i + 2] == 0xA0) { t->type = T_ANGLE; i += 3; p->n++; continue; } // ∠
 		if (c == 0xE2 && s[i + 1] == 0x88 && s[i + 2] == 0x92) { t->type = T_MINUS; i += 3; p->n++; continue; } // −
 		switch (c) {
 		case '+': t->type = T_PLUS; break;
@@ -505,6 +506,18 @@ static Node *parse_mul(P *p)
 			Node *r = parse_unary(p);
 			if (!r) return NULL;
 			l = mk(p, ast_bin(p->arena, t == T_STAR ? N_MUL : N_DIV, l, r));
+		} else if (t == T_ANGLE) {
+			// r∠θ: forma polar (θ en la unidad angular activa) = polar(r, θ)
+			next(p);
+			Node *r = parse_unary(p);
+			if (!r) return NULL;
+			Node *c = mk(p, ast_new(p->arena, N_CALL, 2));
+			if (!c) return NULL;
+			strcpy(c->name, "polar");
+			c->bid = BI_POLAR;
+			c->k[0] = l;
+			c->k[1] = r;
+			l = c;
 		} else if (starts_operand(t)) {
 			// multiplicación implícita; dos números seguidos no se admiten ("2 3")
 			if (t == T_NUM && p->tok[p->i - 1].type == T_NUM) {

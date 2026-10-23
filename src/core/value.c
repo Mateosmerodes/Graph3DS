@@ -53,7 +53,20 @@ bool value_is_exact(const Value *v)
 
 void fmt_value(const Value *v, const G3Settings *s, bool pretty, bool prefer_exact, char *buf, size_t n)
 {
-	if (v->kind == VAL_NUM) { fmt_num(&v->n, s, pretty, prefer_exact, buf, n); return; }
+	if (v->kind == VAL_NUM) {
+		if (v->cfmt && s) {
+			G3Settings t = *s;
+			t.cfmt = v->cfmt == 2 ? CPLX_POLAR : CPLX_RECT;
+			if (v->cfmt == 2 && v->n.kind != NUM_COMPLEX) {
+				// topolar() de un número real: módulo y argumento (0 o π)
+				Num z = num_approx(&v->n);
+				z.kind = NUM_COMPLEX;
+				z.im = 0;
+				fmt_num(&z, &t, pretty, false, buf, n);
+			} else fmt_num(&v->n, &t, pretty, prefer_exact, buf, n);
+		} else fmt_num(&v->n, s, pretty, prefer_exact, buf, n);
+		return;
+	}
 	if (v->kind == VAL_TEXT) { snprintf(buf, n, "%s", v->text ? v->text : ""); return; }
 	if (v->kind == VAL_EXPR) {
 		if (!ast_print(v->expr, buf, n) && n > 4) strcpy(buf + n - 4, "...");

@@ -95,14 +95,18 @@ static Value binop(EvalCtx *c, NodeType op, Value a, Value b)
 		return sym_res(c, e, &env, &out);
 	}
 	if (a.kind == VAL_NUM && b.kind == VAL_NUM) {
+		Value res;
 		switch (op) {
-		case N_ADD: return chk(c, num_add(&a.n, &b.n, &r), &r);
-		case N_SUB: return chk(c, num_sub(&a.n, &b.n, &r), &r);
-		case N_MUL: return chk(c, num_mul(&a.n, &b.n, &r), &r);
-		case N_DIV: return chk(c, num_div(&a.n, &b.n, &r), &r);
-		case N_POW: return chk(c, num_pow(&a.n, &b.n, c->set, &r), &r);
+		case N_ADD: res = chk(c, num_add(&a.n, &b.n, &r), &r); break;
+		case N_SUB: res = chk(c, num_sub(&a.n, &b.n, &r), &r); break;
+		case N_MUL: res = chk(c, num_mul(&a.n, &b.n, &r), &r); break;
+		case N_DIV: res = chk(c, num_div(&a.n, &b.n, &r), &r); break;
+		case N_POW: res = chk(c, num_pow(&a.n, &b.n, c->set, &r), &r); break;
 		default: return fail_v(c, E_TYPE, NULL);
 		}
+		// formato contextual: un operando en forma polar da un resultado polar
+		if (a.cfmt == 2 || b.cfmt == 2) res.cfmt = 2;
+		return res;
 	}
 	if (a.kind == VAL_MAT && b.kind == VAL_MAT) {
 		switch (op) {
@@ -426,6 +430,13 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 	case BI_TRACE:
 		if (!want_mat(c, &a[0])) return VNONE;
 		return chk(c, mat_trace(a[0].m, &r), &r);
+	case BI_TOPOLAR:
+	case BI_TORECT: {
+		if (!want_num(c, &a[0])) return VNONE;
+		Value v = a[0];
+		v.cfmt = id == BI_TOPOLAR ? 2 : 1;
+		return v;
+	}
 	case BI_EIGVALS: {
 		if (!want_mat(c, &a[0])) return VNONE;
 		static EigenResult er;
@@ -495,7 +506,9 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 	for (int i = 0; i < n->nk; i++)
 		if (a[i].kind != VAL_NUM) return fail_v(c, E_TYPE, "Funcion escalar aplicada a matriz");
 	if (n->nk == 1) return chk(c, num_func1(id, &a[0].n, c->set, &r), &r);
-	return chk(c, num_func2(id, &a[0].n, &a[1].n, c->set, &r), &r);
+	Value res = chk(c, num_func2(id, &a[0].n, &a[1].n, c->set, &r), &r);
+	if (id == BI_POLAR && c->set->cfmt == CPLX_AUTO) res.cfmt = 2;   // r∠θ se muestra en polar
+	return res;
 }
 
 static Value call_user(EvalCtx *c, const Node *n, const UFunc *f)

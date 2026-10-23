@@ -1,7 +1,9 @@
 // Resolución de ecuaciones en una variable.
-//  1) Si lhs - rhs es un polinomio de grado <= 2 en la variable (coeficientes
-//     constantes evaluables), se resuelve de forma EXACTA (lineal / fórmula
-//     cuadrática, raíces complejas incluidas).
+//  1) Si lhs - rhs es un polinomio de grado <= 2 con coeficientes reales, se
+//     resuelve de forma EXACTA (lineal / fórmula cuadrática, raíces complejas
+//     incluidas). Grado 3-4, o coeficientes complejos: raíces racionales exactas +
+//     cuadrática exacta + Aberth numérico (math/eigen: poly_roots_num), verificadas
+//     por sustitución y con multiplicidades.
 //  2) Si no, búsqueda NUMÉRICA de raíces en [a,b]: muestreo + bisección +
 //     pulido con Newton. Las soluciones se marcan como aproximadas.
 #ifndef G3_EQUATION_H
@@ -13,9 +15,11 @@
 
 typedef struct {
 	Num re, im;        // im = 0 exacto si la raíz es real
+	Num re2;           // parte radical exacta (raíz = re + re2), 0 si no hay
 	bool complex;
 	bool exact;
-	double residual;   // |f(raiz)| (solo raíces numéricas)
+	int mult;          // multiplicidad (1 si simple)
+	double residual;   // verificación por sustitución (relativa)
 } EqRoot;
 
 typedef enum { EQ_SOLVED, EQ_NO_SOLUTION, EQ_ALL_X, EQ_NONE_FOUND } EqStatus;
@@ -27,7 +31,7 @@ typedef struct {
 	EqRoot roots[EQ_MAX_ROOTS];
 	char method[96];
 	char note[96];
-	Num coef[3];       // coeficientes c0 + c1 x + c2 x^2 (si es polinómica)
+	Num coef[5];       // coeficientes c0 + c1 x + ... + c4 x^4 (si es polinómica)
 } EqSolution;
 
 // Resuelve lhs = rhs (rhs puede ser NULL: lhs = 0) en la variable 'var'.

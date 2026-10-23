@@ -43,7 +43,8 @@ typedef enum {
 const char *g3_err_name(G3Err e);
 
 typedef enum { ANG_RAD = 0, ANG_DEG = 1 } AngleMode;
-typedef enum { CPLX_RECT = 0, CPLX_POLAR = 1 } ComplexFormat;
+// AUTO: rectangular salvo que el resultado provenga de una entrada polar (r∠θ)
+typedef enum { CPLX_RECT = 0, CPLX_POLAR = 1, CPLX_AUTO = 2 } ComplexFormat;
 
 typedef struct {
 	AngleMode angle;

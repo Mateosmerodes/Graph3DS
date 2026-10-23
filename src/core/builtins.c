@@ -54,6 +54,8 @@ static const BuiltinInfo table[] = {
 	{"conj", BI_CONJ, 1, 1, 0, "conj(z)"},
 	{"arg", BI_ARG, 1, 1, 0, "arg(z)"},
 	{"polar", BI_POLAR, 2, 2, 0, "polar(r,ang)"},
+	{"topolar", BI_TOPOLAR, 1, 1, 0, "topolar(z)"},
+	{"torect", BI_TORECT, 1, 1, 0, "torect(z)"},
 	{"det", BI_DET, 1, 1, M, "det(A)"},
 	{"inv", BI_INV, 1, 1, M, "inv(A)"},
 	{"trans", BI_TRANS, 1, 1, M, "trans(A)"},

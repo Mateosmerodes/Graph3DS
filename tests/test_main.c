@@ -33,6 +33,7 @@ void test_editor(void);
 void test_poly(void);
 void test_eigen(void);
 void test_eigen_calc(void);
+void test_complex2(void);
 
 int main(void)
 {
@@ -52,6 +53,7 @@ int main(void)
 	test_poly();
 	test_eigen();
 	test_eigen_calc();
+	test_complex2();
 	suite_end();
 	double ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
 	printf("\nRESUMEN: %d superadas, %d fallidas (%.0f ms)\n", t_pass, t_fail, ms);

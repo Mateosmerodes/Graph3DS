@@ -4,6 +4,7 @@
 #include "platform/gfx.h"
 #include "core/format.h"
 #include "math/matrix.h"
+#include "math/eigen.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -188,16 +189,12 @@ void eq_update(App *a, const Input *in)
 
 static void root_text(App *a, const EqRoot *r, char *buf, size_t n)
 {
-	char re[80], im[80];
-	fmt_num(&r->re, &a->cfg.s, true, true, re, sizeof re);
-	if (!r->complex) { snprintf(buf, n, "%s", re); return; }
-	Num aim = r->im;
-	bool neg = num_sign(&aim) < 0;
-	if (neg) num_neg(&aim, &aim);
-	fmt_num(&aim, &a->cfg.s, true, true, im, sizeof im);
-	bool unit = !strcmp(im, "1");
-	if (num_is_zero(&r->re)) snprintf(buf, n, "%s%si", neg ? "-" : "", unit ? "" : im);
-	else snprintf(buf, n, "%s %s %si", re, neg ? "-" : "+", unit ? "" : im);
+	// mismo formato que los valores propios: "a", "a+√b", "a±bi"
+	fmt_root(&r->re, &r->re2, &r->im, r->complex, &a->cfg.s, true, buf, n);
+	if (r->mult > 1) {
+		size_t L = strlen(buf);
+		snprintf(buf + L, n - L, "  (mult. %d)", r->mult);
+	}
 }
 
 static void draw_single_top(App *a)

@@ -16,7 +16,7 @@ typedef enum {
 	// --- varios argumentos ---
 	BI_ROOT, BI_ROUND, BI_MOD, BI_GCD, BI_LCM, BI_NCR, BI_NPR, BI_MIN, BI_MAX, BI_ATAN2,
 	// --- complejos ---
-	BI_RE, BI_IM, BI_CONJ, BI_ARG, BI_POLAR,
+	BI_RE, BI_IM, BI_CONJ, BI_ARG, BI_POLAR, BI_TOPOLAR, BI_TORECT,
 	// --- matrices y vectores ---
 	BI_DET, BI_INV, BI_TRANS, BI_IDENT, BI_DOT, BI_CROSS, BI_NORM, BI_LINSOLVE,
 	BI_RREF, BI_RANK, BI_TRACE, BI_ZEROS,

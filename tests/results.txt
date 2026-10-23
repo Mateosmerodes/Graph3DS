@@ -9,7 +9,7 @@
 == matrices y vectores
    -> 43 superadas, 0 fallidas
 == ecuaciones
-   -> 49 superadas, 0 fallidas
+   -> 58 superadas, 0 fallidas
 == derivadas e integrales
    -> 30 superadas, 0 fallidas
 == variables y funciones
@@ -38,5 +38,7 @@
    -> 13 superadas, 0 fallidas
 == matrices: eigvals y charpoly en la calculadora
    -> 7 superadas, 0 fallidas
+== complejos: forma polar y conversiones
+   -> 29 superadas, 0 fallidas
 
-RESUMEN: 597 superadas, 0 fallidas (168 ms)
+RESUMEN: 635 superadas, 0 fallidas (168 ms)

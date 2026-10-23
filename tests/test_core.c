@@ -409,13 +409,27 @@ void test_equation(void)
 	CHECK(s.nroots == 3);
 	CHECK_NEAR(num_to_double(&s.roots[0].re), -M_PI, 1e-9);
 	CHECK_NEAR(num_to_double(&s.roots[2].re), M_PI, 1e-9);
+	// cúbica: ahora como polinomio -> las 3 raíces (1 real + par complejo), verificadas
 	CHECK(SOLVE("x^3 - 2x - 5 = 0", -10, 10) == E_OK);
-	CHECK(s.nroots == 1);
-	CHECK_NEAR(num_to_double(&s.roots[0].re), 2.0945514815423265, 1e-9);
-	// raíz doble sin cambio de signo
+	CHECK(s.nroots == 3 && s.degree == 3);
+	{
+		int real = -1;
+		for (int i = 0; i < s.nroots; i++) { CHECK(s.roots[i].residual < 1e-12); if (!s.roots[i].complex) real = i; }
+		CHECK(real >= 0);
+		if (real >= 0) CHECK_NEAR(num_to_double(&s.roots[real].re), 2.0945514815423265, 1e-9);
+	}
+	// raíz cuádruple: exacta con multiplicidad
 	CHECK(SOLVE("(x-1)^4 = 0", -3, 3) == E_OK);
-	CHECK(s.nroots >= 1);
-	if (s.nroots >= 1) CHECK_NEAR(num_to_double(&s.roots[0].re), 1.0, 1e-3);
+	CHECK(s.nroots == 1 && s.roots[0].exact && s.roots[0].mult == 4);
+	CHECK_NEAR(num_to_double(&s.roots[0].re), 1.0, 0);
+	// grado 4 con raíces racionales y complejas: x^4 - 1 = 0 -> ±1, ±i exactas
+	CHECK(SOLVE("x^4 = 1", -3, 3) == E_OK && s.nroots == 4);
+	{ bool all = true; for (int i = 0; i < s.nroots; i++) all &= s.roots[i].exact; CHECK(all); }
+	// coeficientes complejos: x^2 - (1+i)x + i = 0 -> 1 e i
+	CHECK(SOLVE("x^2 - (1+i)x + i = 0", -3, 3) == E_OK && s.nroots == 2);
+	{ bool ok = true; for (int i = 0; i < s.nroots; i++) ok &= s.roots[i].residual < 1e-12; CHECK(ok); }
+	// grado 5: fuera del alcance del polinomio -> búsqueda numérica en el intervalo
+	CHECK(SOLVE("x^5 - x - 1 = 0", -3, 3) == E_OK && s.degree == -1 && s.nroots == 1);
 	// polos: tan(x) = 0 en [1,2] no tiene raíces (el polo pi/2 se descarta)
 	CHECK(SOLVE("tan(x) = 0", 1, 2) == E_OK);
 	CHECK(s.nroots == 0);

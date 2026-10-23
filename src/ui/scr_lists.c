@@ -131,7 +131,7 @@ static void set_value_text(App *a, int i, char *b, size_t n)
 	switch (i) {
 	case 0: snprintf(b, n, "%s", s->angle == ANG_DEG ? "Grados (DEG)" : "Radianes (RAD)"); break;
 	case 1: snprintf(b, n, "%s", s->complex_mode ? "Activados" : "Desactivados"); break;
-	case 2: snprintf(b, n, "%s", s->cfmt == CPLX_POLAR ? "Polar" : "Rectangular"); break;
+	case 2: snprintf(b, n, "%s", s->cfmt == CPLX_POLAR ? "Polar" : s->cfmt == CPLX_AUTO ? "Auto (según entrada)" : "Rectangular"); break;
 	case 3: snprintf(b, n, "%s", a->cfg.prefer_exact ? "Exacto" : "Decimal"); break;
 	case 4: snprintf(b, n, "%d", s->digits); break;
 	case 5: snprintf(b, n, "%g", s->tol); break;
@@ -159,7 +159,7 @@ static void set_change(App *a, int i, int dir)
 	switch (i) {
 	case 0: s->angle = s->angle == ANG_DEG ? ANG_RAD : ANG_DEG; break;
 	case 1: s->complex_mode = !s->complex_mode; break;
-	case 2: s->cfmt = s->cfmt == CPLX_POLAR ? CPLX_RECT : CPLX_POLAR; break;
+	case 2: s->cfmt = (ComplexFormat)((s->cfmt + (dir < 0 ? 2 : 1)) % 3); break;
 	case 3: a->cfg.prefer_exact = !a->cfg.prefer_exact; break;
 	case 4: s->digits += dir; if (s->digits < 4) s->digits = 4; if (s->digits > 15) s->digits = 15; break;
 	case 5: {

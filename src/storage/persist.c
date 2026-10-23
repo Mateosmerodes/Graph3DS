@@ -33,7 +33,7 @@ bool config_save(const AppConfig *c, const char *path)
 	fprintf(f, "# Graph3DS configuracion v1\n");
 	fprintf(f, "angle=%s\n", c->s.angle == ANG_DEG ? "deg" : "rad");
 	fprintf(f, "complex=%d\n", c->s.complex_mode);
-	fprintf(f, "cfmt=%s\n", c->s.cfmt == CPLX_POLAR ? "polar" : "rect");
+	fprintf(f, "cfmt=%s\n", c->s.cfmt == CPLX_POLAR ? "polar" : c->s.cfmt == CPLX_AUTO ? "auto" : "rect");
 	fprintf(f, "digits=%d\n", c->s.digits);
 	fprintf(f, "tol=%.17g\n", c->s.tol);
 	fprintf(f, "maxiter=%d\n", c->s.max_iter);
@@ -80,7 +80,7 @@ bool config_load(AppConfig *c, const char *path)
 		int iv = atoi(v);
 		if (!strcmp(k, "angle")) c->s.angle = !strcmp(v, "deg") ? ANG_DEG : ANG_RAD;
 		else if (!strcmp(k, "complex")) c->s.complex_mode = iv != 0;
-		else if (!strcmp(k, "cfmt")) c->s.cfmt = !strcmp(v, "polar") ? CPLX_POLAR : CPLX_RECT;
+		else if (!strcmp(k, "cfmt")) c->s.cfmt = !strcmp(v, "polar") ? CPLX_POLAR : !strcmp(v, "auto") ? CPLX_AUTO : CPLX_RECT;
 		else if (!strcmp(k, "digits")) { if (iv >= 4 && iv <= 15) c->s.digits = iv; }
 		else if (!strcmp(k, "tol")) { double t = atof(v); if (t >= 1e-15 && t <= 1e-3) c->s.tol = t; }
 		else if (!strcmp(k, "maxiter")) { if (iv >= 10 && iv <= 1000) c->s.max_iter = iv; }

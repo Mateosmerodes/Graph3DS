@@ -29,7 +29,7 @@ void g3_settings_default(G3Settings *s)
 {
 	s->angle = ANG_RAD;
 	s->complex_mode = false;
-	s->cfmt = CPLX_RECT;
+	s->cfmt = CPLX_AUTO;
 	s->digits = 10;
 	s->tol = 1e-10;
 	s->max_iter = 100;
