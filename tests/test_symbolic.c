@@ -4,6 +4,8 @@
 #include "helpers.h"
 #include "math/poly.h"
 #include "parser/parser.h"
+#include "storage/persist.h"
+#include <stdlib.h>
 
 static uint8_t sbuf[512 * 1024];
 
@@ -104,5 +106,21 @@ void test_poly(void)
 	CHECK(everr("x + i") == E_TYPE);
 	TS.symbolic = false;
 	CHECK(everr("z + 1") == E_UNDEF);
+	th_reset();
+
+	SUITE("simbolico: persistencia de definiciones diferidas");
+	CHECK(everr("F := [a,b;c,w]") == E_OK);
+	CHECK(everr("g(x) = x^2") == E_OK);
+	CHECK(everr("s = 3") == E_OK);
+	const char *t = getenv("TEMP");
+	char path[512];
+	snprintf(path, sizeof path, "%s/g3_lazy_test.txt", t ? t : ".");
+	CHECK(defs_save(&TST, path));
+	symtab_clear(&TST);
+	int loaded = 0;
+	CHECK(defs_load(&TST, &TS, path, &loaded) == 0 && loaded == 3);
+	CHECK_STR(ev("det(F)"), "a*w-b*c");
+	CHECK_STR(ev("g(s)"), "9");
+	remove(path);
 	th_reset();
 }

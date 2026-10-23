@@ -30,6 +30,8 @@
    -> 24 superadas, 0 fallidas
 == simbolico: calculadora y matrices
    -> 37 superadas, 0 fallidas
+== simbolico: persistencia de definiciones diferidas
+   -> 7 superadas, 0 fallidas
 == matrices: valores y vectores propios
    -> 33 superadas, 0 fallidas
 == polinomios de grado 1 a 4 (coeficientes reales y complejos)
@@ -37,4 +39,4 @@
 == matrices: eigvals y charpoly en la calculadora
    -> 7 superadas, 0 fallidas
 
-RESUMEN: 590 superadas, 0 fallidas (161 ms)
+RESUMEN: 597 superadas, 0 fallidas (168 ms)

@@ -98,19 +98,24 @@ typedef struct {
 	int sel;                  // fila de la interfaz seleccionada (modo ecuación)
 } EqState;
 
+#define MAT_NAMES 6             // matrices con nombre A..F
+#define MAT_UI_MAX 6            // tamaño máximo en el editor
+#define MAT_CELL 48             // texto de una celda / resultado
 typedef struct {
-	int cur;                  // 0=A 1=B 2=C
+	int cur;                  // matriz en edición (0=A .. 5=F)
+	int other;                // segundo operando de las operaciones binarias
 	int sr, sc;               // celda seleccionada
 	char title[64];
 	bool has_res;
 	bool res_err;
 	char res_msg[96];
-	bool res_is_mat;
+	int res_kind;             // 0 escalar, 1 matriz, 2 valores propios
 	int rr, rc;
-	Num res_m[G3_MAT_MAX * G3_MAT_MAX];
-	Num res_n;
+	char res_cell[MAT_UI_MAX * MAT_UI_MAX + 2][MAT_CELL];   // resultado como texto
+	char res_scalar[160];
 	bool exact;
 	int op_sel;               // botón de operación con foco
+	int eig_scroll;
 } MatState;
 
 typedef struct App {
