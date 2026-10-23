@@ -454,7 +454,15 @@ static Node *term_node(PolyCtx *c, const Mono *m, bool *neg)
 	// producto asociado por la izquierda: coef*a*b (se imprime sin paréntesis)
 	bool one = num_is_rational(&coef) && coef.p == 1 && coef.q == 1;
 	Node *prod = one ? NULL : mk(c, ast_num(c->a, coef));
+	// factores en orden alfabético de su texto (a*lambda, b*c)
+	int order[POLY_MAX_ATOMS];
 	for (int k = 0; k < c->natoms; k++) {
+		int j = k;
+		while (j > 0 && strcmp(c->key[order[j - 1]], c->key[k]) > 0) { order[j] = order[j - 1]; j--; }
+		order[j] = k;
+	}
+	for (int kk = 0; kk < c->natoms; kk++) {
+		int k = order[kk];
 		if (!m->e[k]) continue;
 		Node *f = ast_clone(c->a, c->atom[k]);
 		if (m->e[k] > 1) f = mk(c, ast_bin(c->a, N_POW, f, ast_num(c->a, num_int(m->e[k]))));

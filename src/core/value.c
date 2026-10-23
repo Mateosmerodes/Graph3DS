@@ -1,5 +1,6 @@
 #include "core/value.h"
 #include "core/format.h"
+#include "parser/ast.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -19,6 +20,18 @@ Matrix *mat_new(Arena *a, int rows, int cols)
 	return m;
 }
 
+SMatrix *smat_new(Arena *a, int rows, int cols)
+{
+	if (rows < 1 || cols < 1 || rows > G3_MAT_MAX || cols > G3_MAT_MAX) return NULL;
+	size_t sz = sizeof(SMatrix) + sizeof(struct Node *) * (size_t)rows * (size_t)cols;
+	SMatrix *m = (SMatrix *)arena_alloc(a, sz);
+	if (!m) return NULL;
+	memset(m, 0, sz);
+	m->rows = (uint8_t)rows;
+	m->cols = (uint8_t)cols;
+	return m;
+}
+
 Matrix *mat_clone(Arena *a, const Matrix *s)
 {
 	Matrix *m = (Matrix *)arena_alloc(a, mat_bytes(s->rows, s->cols));
@@ -34,6 +47,7 @@ bool value_is_exact(const Value *v)
 			if (v->m->e[i].kind != NUM_EXACT) return false;
 		return true;
 	}
+	if (v->kind == VAL_EXPR || v->kind == VAL_SMAT) return !v->sym_approx;
 	return true;
 }
 
@@ -41,6 +55,26 @@ void fmt_value(const Value *v, const G3Settings *s, bool pretty, bool prefer_exa
 {
 	if (v->kind == VAL_NUM) { fmt_num(&v->n, s, pretty, prefer_exact, buf, n); return; }
 	if (v->kind == VAL_TEXT) { snprintf(buf, n, "%s", v->text ? v->text : ""); return; }
+	if (v->kind == VAL_EXPR) {
+		if (!ast_print(v->expr, buf, n) && n > 4) strcpy(buf + n - 4, "...");
+		return;
+	}
+	if (v->kind == VAL_SMAT) {
+		size_t L = 0;
+		char el[256];
+		if (n < 8) { if (n) buf[0] = 0; return; }
+		buf[L++] = '[';
+		for (int r = 0; r < v->sm->rows; r++)
+			for (int c = 0; c < v->sm->cols; c++) {
+				if (!ast_print(v->sm->e[r * v->sm->cols + c], el, sizeof el)) strcpy(el, "...");
+				const char *sep = c ? "," : (r ? ";" : "");
+				if (L + strlen(el) + strlen(sep) + 2 >= n) { strcpy(buf + n - 5, "...]"); return; }
+				L += (size_t)sprintf(buf + L, "%s%s", sep, el);
+			}
+		buf[L++] = ']';
+		buf[L] = 0;
+		return;
+	}
 	size_t L = 0;
 	char el[64];
 	if (n < 4) { if (n) buf[0] = 0; return; }

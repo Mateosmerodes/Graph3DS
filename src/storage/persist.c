@@ -147,10 +147,11 @@ bool defs_save(const SymTable *st, const char *path)
 	for (int i = 0; i < G3_MAX_FUNCS; i++) {
 		const UFunc *fn = &st->funcs[i];
 		if (!fn->used) continue;
-		fprintf(f, "%s(", fn->name);
-		for (int p = 0; p < fn->np; p++) fprintf(f, "%s%s", p ? "," : "", fn->params[p]);
 		const char *body = fn->body_src;
 		while (*body == ' ') body++;
+		if (fn->np == 0) { fprintf(f, "%s := %s\n", fn->name, body); continue; }   // diferida
+		fprintf(f, "%s(", fn->name);
+		for (int p = 0; p < fn->np; p++) fprintf(f, "%s%s", p ? "," : "", fn->params[p]);
 		fprintf(f, ") = %s\n", body);
 	}
 	bool ok = !ferror(f);

@@ -33,6 +33,7 @@ void g3_settings_default(G3Settings *s)
 	s->digits = 10;
 	s->tol = 1e-10;
 	s->max_iter = 100;
+	s->symbolic = false;
 }
 
 void arena_init(Arena *a, void *buf, size_t size)

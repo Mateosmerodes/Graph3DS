@@ -52,6 +52,7 @@ typedef struct {
 	int digits;             // cifras significativas mostradas (4..15)
 	double tol;             // tolerancia de métodos numéricos
 	int max_iter;           // iteraciones máximas de métodos numéricos
+	bool symbolic;          // nombres no definidos = símbolos libres (si no: error)
 } G3Settings;
 
 void g3_settings_default(G3Settings *s);

@@ -67,7 +67,8 @@ static void pr(Out *o, const Node *n, int min_prec)
 		break;
 	case N_NEG:
 		put(o, "-");
-		child(o, n->k[0], 4);   // -(a+b), -(a*b), -x^2
+		// "-b*c" se analiza como (-b)*c = -(b*c): no hacen falta paréntesis con * y /
+		child(o, n->k[0], 2);   // -(a+b), -b*c, -x^2
 		break;
 	case N_ADD: case N_SUB:
 		child(o, n->k[0], 1);

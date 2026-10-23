@@ -112,7 +112,7 @@ bool symtab_is_known(void *ud, const char *name)
 static bool reaches(SymTable *st, const Node *n, const char *target, int depth)
 {
 	if (!n || depth > 32) return depth > 32;
-	if (n->type == N_CALL && n->bid == BI_NONE) {
+	if ((n->type == N_CALL && n->bid == BI_NONE) || (n->type == N_VAR && n->bid < 0)) {
 		if (!strcmp(n->name, target)) return true;
 		UFunc *g = find_func(st, n->name);
 		if (g && reaches(st, g->body, target, depth + 1)) return true;
@@ -126,7 +126,8 @@ G3Err symtab_def_func(SymTable *st, const char *name, int np, const char (*param
                       const char *body_src, char *msg, size_t msgn)
 {
 	if (!is_valid_name(name) || name_reserved(name)) { snprintf(msg, msgn, "Nombre no valido"); return E_NAME; }
-	if (np < 1 || np > G3_MAX_PARAMS) { snprintf(msg, msgn, "Entre 1 y %d parametros", G3_MAX_PARAMS); return E_ARGS; }
+	// np == 0: definición diferida (A := expr)
+	if (np < 0 || np > G3_MAX_PARAMS) { snprintf(msg, msgn, "Entre 0 y %d parametros", G3_MAX_PARAMS); return E_ARGS; }
 	if (strlen(body_src) > G3_EXPR_MAX) { snprintf(msg, msgn, "Cuerpo demasiado largo"); return E_LIMIT; }
 
 	ParseEnv env = {0};

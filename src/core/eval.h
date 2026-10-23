@@ -21,6 +21,7 @@ typedef struct {
 	// información del último método numérico usado (para mostrarla)
 	NumResult last_num;
 	bool used_numeric;
+	bool symbolic;         // los nombres no definidos se tratan como símbolos libres
 } EvalCtx;
 
 void eval_init(EvalCtx *c, const G3Settings *s, SymTable *st, Arena *arena);

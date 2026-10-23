@@ -52,4 +52,57 @@ void test_poly(void)
 	CHECK_STR(norm("(a+b+c+d)^64"), "ERR:11");            // explosión de términos acotada
 	CHECK_STR(norm("x^100"), "ERR:11");                   // exponente máximo
 	CHECK_STR(norm("0.5*a + 1/2*a"), "a");
+
+	SUITE("simbolico: calculadora y matrices");
+	th_reset();
+	// sin el modo simbólico, un nombre libre sigue siendo un error (regresión)
+	CHECK(everr("foo + 1") == E_UNDEF);
+	// definiciones diferidas: se reevalúan con las variables globales actuales
+	CHECK(everr("A := [a,b;c,d]") == E_OK);
+	CHECK_STR(ev("det(A)"), "a*d-b*c");
+	CHECK_STR(ev("trans(A)"), "[a,c;b,d]");
+	CHECK_STR(ev("trace(A)"), "a+d");
+	CHECK_STR(ev("A*A"), "[a^2+b*c,a*b+b*d;a*c+c*d,b*c+d^2]");
+	CHECK_STR(ev("A^2 - A*A"), "[0,0;0,0]");
+	CHECK_STR(ev("inv(A)"), "[d/(a*d-b*c),-b/(a*d-b*c);-c/(a*d-b*c),a/(a*d-b*c)]");
+	CHECK_STR(ev("A*inv(A)"), "[1,0;0,1]");                 // vuelve a ser numérica
+	CHECK_STR(ev("2*A - A"), "[a,b;c,d]");
+	CHECK_STR(ev("charpoly(A)"), "lambda^2-a*lambda-d*lambda+a*d-b*c");
+	ev("a = 2");
+	CHECK_STR(ev("det(A)"), "-b*c+2*d");                    // sustitución de globales
+	ev("b = 0");
+	ev("c = 0");
+	ev("d = 5");
+	CHECK_STR(ev("det(A)"), "10");                          // ya es numérica
+	CHECK(TR.v.kind == VAL_NUM && TR.exact);
+	th_reset();
+	CHECK_STR(ev("charpoly([1,2;3,4])"), "lambda^2-5*lambda-2");
+	CHECK_STR(ev("charpoly([2,0,0;0,3,0;0,0,4])"), "-lambda^3+9*lambda^2-26*lambda+24");
+	CHECK(everr("inv([a,a;a,a]) + B := 1") != E_OK);       // sintaxis
+	CHECK(everr("M := [x,x;x,x]") == E_OK);
+	CHECK(everr("inv(M)") == E_SINGULAR);
+	CHECK(everr("rref(M)") == E_TYPE);                      // no admitida en simbólico
+	CHECK(everr("Q := [a,b;c,d;e,f]") == E_OK);
+	CHECK(everr("det(Q)") == E_DIM);
+	CHECK(everr("G := [a,b,c,d;f,g,h,k;m,n,p,q;r,s,t,u]") == E_OK);
+	CHECK(everr("det(G)") == E_LIMIT);                      // 16 símbolos > 8 átomos
+	CHECK(everr("H := [a,b,c,d;d,a,b,c;c,d,a,b;b,c,d,a]") == E_OK);
+	ev("det(H)");
+	CHECK(TR.err == E_OK && TR.v.kind == VAL_EXPR);         // 4x4 simbólico (circulante)
+	CHECK(everr("K := K + 1") == E_RECURSION);
+	// modo simbólico activado en la calculadora
+	TS.symbolic = true;
+	CHECK_STR(ev("(x+1)^2"), "x^2+2*x+1");
+	CHECK_STR(ev("x*y - y*x"), "0");
+	CHECK_STR(ev("sin(x)^2 + sin(x)^2"), "2*sin(x)^2");
+	CHECK_STR(ev("diff(x^3, x) + 1"), "3*x^2+1");
+	CHECK_STR(ev("a(x+1)"), "a*x+a");
+	CHECK_STR(ev("p = (a+b)^2"), "a^2+2*a*b+b^2");
+	ev("a = 1");
+	CHECK_STR(ev("p"), "b^2+2*b+1");
+	CHECK(everr("x/0") == E_DIV0);
+	CHECK(everr("x + i") == E_TYPE);
+	TS.symbolic = false;
+	CHECK(everr("z + 1") == E_UNDEF);
+	th_reset();
 }

@@ -28,5 +28,7 @@
    -> 11 superadas, 0 fallidas
 == simbolico: forma normal
    -> 24 superadas, 0 fallidas
+== simbolico: calculadora y matrices
+   -> 37 superadas, 0 fallidas
 
-RESUMEN: 500 superadas, 0 fallidas (169 ms)
+RESUMEN: 537 superadas, 0 fallidas (162 ms)

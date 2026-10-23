@@ -3,6 +3,7 @@
 #include "math/matrix.h"
 #include "math/symdiff.h"
 #include "math/rational.h"
+#include "math/symval.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -17,6 +18,7 @@ void eval_init(EvalCtx *c, const G3Settings *s, SymTable *st, Arena *arena)
 	c->st = st;
 	c->arena = arena;
 	c->max_steps = G3_MAX_STEPS;
+	c->symbolic = s->symbolic;
 }
 
 void eval_fail(EvalCtx *c, G3Err e, const char *fmt, ...)
@@ -73,11 +75,24 @@ static const Value *find_local(const EvalCtx *c, const char *name)
 
 // ---------------------------------------------------------------- operaciones
 
+// resultado de una operación simbólica
+static Value sym_res(EvalCtx *c, G3Err e, SymEnv *env, const Value *v)
+{
+	if (e) return fail_v(c, e, env->msg[0] ? env->msg : NULL);
+	return *v;
+}
+
 static Value binop(EvalCtx *c, NodeType op, Value a, Value b)
 {
-	if (a.kind == VAL_TEXT || b.kind == VAL_TEXT) return fail_v(c, E_TYPE, "Resultado simbolico no operable");
+	if (a.kind == VAL_TEXT || b.kind == VAL_TEXT) return fail_v(c, E_TYPE, "Resultado de texto no operable");
 	Num r;
 	Matrix *m;
+	if (val_is_sym(&a) || val_is_sym(&b)) {
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		G3Err e = sym_binop(&env, op, &a, &b, &out);
+		return sym_res(c, e, &env, &out);
+	}
 	if (a.kind == VAL_NUM && b.kind == VAL_NUM) {
 		switch (op) {
 		case N_ADD: return chk(c, num_add(&a.n, &b.n, &r), &r);
@@ -185,6 +200,10 @@ Node *eval_inline_user(EvalCtx *c, const Node *n, int depth)
 {
 	if (!n || c->err) return NULL;
 	if (depth > 16) { eval_fail(c, E_RECURSION, "Anidamiento de funciones excesivo"); return NULL; }
+	if (n->type == N_VAR && n->bid < 0 && !find_local(c, n->name)) {
+		const UFunc *f = symtab_get_func(c->st, n->name);
+		if (f && f->np == 0) return eval_inline_user(c, f->body, depth + 1);   // A := expr
+	}
 	if (n->type == N_CALL && n->bid == BI_NONE) {
 		const UFunc *f = symtab_get_func(c->st, n->name);
 		if (f) {
@@ -313,13 +332,11 @@ static Value special_form(EvalCtx *c, const Node *n)
 		char msg[64] = "";
 		Node *d = sym_diff(c->arena, inl, var, c->set, &e, msg, sizeof msg);
 		if (!d) return fail_v(c, e ? e : E_TYPE, msg[0] ? msg : "Derivada simbolica no disponible");
-		char *buf = (char *)arena_alloc(c->arena, 512);
-		if (!buf) return fail_v(c, E_MEMORY, NULL);
-		if (!ast_print(d, buf, 512)) return fail_v(c, E_LIMIT, "Resultado demasiado largo");
-		Value v = VNONE;
-		v.kind = VAL_TEXT;
-		v.text = buf;
-		return v;
+		// resultado simbólico en forma normal (operable: se puede seguir derivando o sumando)
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		e = sym_from_node(&env, d, &out);
+		return sym_res(c, e, &env, &out);
 	}
 	default:
 		return fail_v(c, E_TYPE, NULL);
@@ -337,12 +354,36 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 	for (int i = 0; i < n->nk && i < 4; i++) {
 		a[i] = eval_node(c, n->k[i]);
 		if (c->err) return VNONE;
-		if (a[i].kind == VAL_TEXT) return fail_v(c, E_TYPE, "Argumento simbolico no valido");
+		if (a[i].kind == VAL_TEXT) return fail_v(c, E_TYPE, "Argumento de texto no valido");
 	}
 	Num r;
 	Matrix *m;
 	int64_t k1, k2;
 	BuiltinId id = bi->id;
+	bool any_sym = false;
+	for (int i = 0; i < n->nk && i < 4; i++) any_sym |= val_is_sym(&a[i]);
+	if (any_sym || id == BI_CHARPOLY) {
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		G3Err e;
+		switch (id) {
+		case BI_DET: case BI_INV: case BI_TRANS: case BI_TRACE:
+			e = sym_matfunc(&env, id, &a[0], &out);
+			break;
+		case BI_CHARPOLY:
+			e = sym_charpoly(&env, &a[0], &out);
+			break;
+		default:
+			if (bi->flags & BF_MATRIX && id != BI_ABS) {
+				char m2[80];
+				snprintf(m2, sizeof m2, "%s() no admite valores simbolicos", bi->name);
+				return fail_v(c, E_TYPE, m2);
+			}
+			e = sym_call(&env, id, n->name, a, n->nk, &out);
+			break;
+		}
+		return sym_res(c, e, &env, &out);
+	}
 	switch (id) {
 	case BI_DET: if (!want_mat(c, &a[0])) return VNONE; return chk(c, mat_det(c->arena, a[0].m, &r), &r);
 	case BI_INV:
@@ -401,7 +442,7 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 		char *buf = (char *)arena_alloc(c->arena, 64);
 		if (!buf) return fail_v(c, E_MEMORY, NULL);
 		if (!rat_from_double(x, 10000, 1e-10, &q)) return fail_v(c, E_DOMAIN, "Sin fraccion cercana (den <= 10000)");
-		snprintf(buf, 64, "~ %lld/%lld (aproximacion)", (long long)q.p, (long long)q.q);
+		snprintf(buf, 64, "aprox. %lld/%lld (fraccion cercana)", (long long)q.p, (long long)q.q);
 		Value v = VNONE;
 		v.kind = VAL_TEXT;
 		v.text = buf;
@@ -435,6 +476,32 @@ static Value call_user(EvalCtx *c, const Node *n, const UFunc *f)
 	return v;
 }
 
+// Definición diferida (A := expr): se evalúa en cada uso con las variables
+// globales actuales y con los nombres libres como símbolos.
+static Value eval_lazy(EvalCtx *c, const UFunc *f)
+{
+	int saved_base = c->loc_base;
+	bool saved_sym = c->symbolic;
+	c->loc_base = c->nloc;      // el cuerpo no ve los locales de quien lo usa
+	c->symbolic = true;
+	Value v = eval_node(c, f->body);
+	c->symbolic = saved_sym;
+	c->loc_base = saved_base;
+	return v;
+}
+
+// aplica un nodo unario (N_FACT, N_PCT, N_DEG) a una expresión simbólica
+static Value sym_unary_node(EvalCtx *c, NodeType t, const Value *x)
+{
+	if (x->kind != VAL_EXPR) return fail_v(c, E_TYPE, NULL);
+	Node *n = ast_un(c->arena, t, x->expr);
+	if (!n) return fail_v(c, E_MEMORY, NULL);
+	SymEnv env = {c->arena, c->set, ""};
+	Value out;
+	G3Err e = sym_from_node(&env, n, &out);
+	return sym_res(c, e, &env, &out);
+}
+
 // ---------------------------------------------------------------- nodo
 
 Value eval_node(EvalCtx *c, const Node *n)
@@ -456,7 +523,15 @@ Value eval_node(EvalCtx *c, const Node *n)
 		if (n->bid == CONST_I) { v = val_num(num_complex(0, 1)); break; }
 		const Value *sv = symtab_get_var(c->st, n->name);
 		if (sv) { v = *sv; break; }
-		if (symtab_get_func(c->st, n->name)) { eval_fail(c, E_ARGS, "'%s' es una funcion: usa %s(...)", n->name, n->name); break; }
+		const UFunc *lf = symtab_get_func(c->st, n->name);
+		if (lf && lf->np == 0) { v = eval_lazy(c, lf); break; }
+		if (lf) { eval_fail(c, E_ARGS, "'%s' es una funcion: usa %s(...)", n->name, n->name); break; }
+		if (c->symbolic && n->bid < 0 && !name_reserved(n->name)) {
+			SymEnv env = {c->arena, c->set, ""};
+			G3Err e = sym_symbol(&env, n->name, &v);
+			if (e) v = fail_v(c, e, env.msg);
+			break;
+		}
 		eval_fail(c, E_UNDEF, "'%s' no definida", n->name);
 		break;
 	}
@@ -476,6 +551,15 @@ Value eval_node(EvalCtx *c, const Node *n)
 			if (!c->err) v = binop(c, N_MUL, *lv, x);
 			break;
 		}
+		// modo simbólico: "a(x+1)" con 'a' libre es un producto
+		if (c->symbolic && n->nk == 1 && !name_reserved(n->name)) {
+			Value s;
+			SymEnv env = {c->arena, c->set, ""};
+			if (sym_symbol(&env, n->name, &s)) { v = fail_v(c, E_MEMORY, NULL); break; }
+			x = eval_node(c, n->k[0]);
+			if (!c->err) v = binop(c, N_MUL, s, x);
+			break;
+		}
 		eval_fail(c, E_UNDEF, "Funcion '%s' no definida", n->name);
 		break;
 	}
@@ -484,6 +568,12 @@ Value eval_node(EvalCtx *c, const Node *n)
 		if (c->err) break;
 		if (x.kind == VAL_NUM) v = chk(c, num_neg(&x.n, &r), &r);
 		else if (x.kind == VAL_MAT) { Matrix *m; v = chk_m(c, mat_neg(c->arena, x.m, &m), &m); }
+		else if (val_is_sym(&x)) {
+			SymEnv env = {c->arena, c->set, ""};
+			Value out;
+			G3Err e = sym_neg(&env, &x, &out);
+			v = sym_res(c, e, &env, &out);
+		}
 		else v = fail_v(c, E_TYPE, NULL);
 		break;
 	case N_ADD: case N_SUB: case N_MUL: case N_DIV: case N_POW: {
@@ -497,6 +587,7 @@ Value eval_node(EvalCtx *c, const Node *n)
 	case N_FACT: case N_PCT: case N_DEG:
 		x = eval_node(c, n->k[0]);
 		if (c->err) break;
+		if (x.kind == VAL_EXPR) { v = sym_unary_node(c, (NodeType)n->type, &x); break; }
 		if (x.kind != VAL_NUM) { v = fail_v(c, E_TYPE, NULL); break; }
 		if (n->type == N_FACT) v = chk(c, num_fact(&x.n, &r), &r);
 		else if (n->type == N_PCT) { Num h = num_int(100); v = chk(c, num_div(&x.n, &h, &r), &r); }
@@ -504,15 +595,25 @@ Value eval_node(EvalCtx *c, const Node *n)
 		break;
 	case N_MAT: {
 		Matrix *m = mat_new(c->arena, n->rows, n->cols);
-		if (!m) { v = fail_v(c, E_MEMORY, NULL); break; }
+		Value *cells = (Value *)arena_alloc(c->arena, sizeof(Value) * (size_t)n->nk);
+		if (!m || !cells) { v = fail_v(c, E_MEMORY, NULL); break; }
+		bool any_sym = false;
 		for (int i = 0; i < n->nk && !c->err; i++) {
 			x = eval_node(c, n->k[i]);
 			if (c->err) break;
+			if (x.kind == VAL_EXPR) { any_sym = true; cells[i] = x; continue; }
 			if (x.kind != VAL_NUM) { eval_fail(c, E_TYPE, "Elementos de matriz escalares"); break; }
 			if (x.n.kind == NUM_COMPLEX) { eval_fail(c, E_TYPE, "Matrices complejas no soportadas"); break; }
 			m->e[i] = x.n;
+			cells[i] = x;
 		}
-		if (!c->err) v = val_mat(m);
+		if (c->err) break;
+		if (any_sym) {
+			SymEnv env = {c->arena, c->set, ""};
+			Value out;
+			G3Err e = sym_matrix(&env, n->rows, n->cols, cells, &out);
+			v = sym_res(c, e, &env, &out);
+		} else v = val_mat(m);
 		break;
 	}
 	}
@@ -545,7 +646,10 @@ void calc_execute(const char *src, const G3Settings *s, SymTable *st, Arena *are
 		const char *body = strchr(src, '=');
 		out->err = symtab_def_func(st, stmt.name, stmt.nparams, (const char (*)[G3_NAME_MAX])stmt.params,
 		                           body + 1, out->msg, sizeof out->msg);
-		if (!out->err) snprintf(out->msg, sizeof out->msg, "Funcion %s definida", stmt.name);
+		if (!out->err) {
+			if (stmt.nparams == 0) snprintf(out->msg, sizeof out->msg, "%s definida (se evalua al usarla)", stmt.name);
+			else snprintf(out->msg, sizeof out->msg, "Funcion %s definida", stmt.name);
+		}
 		out->exact = true;
 		return;
 	}
@@ -569,10 +673,21 @@ void calc_execute(const char *src, const G3Settings *s, SymTable *st, Arena *are
 	out->exact = value_is_exact(&v) && !c.used_numeric;
 	out->numeric = c.used_numeric;
 	out->num = c.last_num;
-	if (stmt.kind == ST_ASSIGN) {
+	if (stmt.kind == ST_ASSIGN && val_is_sym(&v)) {
+		// un valor simbólico se guarda como definición diferida con su forma normal
+		char *txt = (char *)arena_alloc(arena, G3_EXPR_MAX + 1);
+		if (!txt) { out->err = E_MEMORY; g3_strlcpy(out->msg, g3_err_name(E_MEMORY), sizeof out->msg); return; }
+		fmt_value(&v, s, false, true, txt, G3_EXPR_MAX + 1);
+		if (strlen(txt) >= G3_EXPR_MAX) {
+			out->err = E_LIMIT;
+			g3_strlcpy(out->msg, "Expresion simbolica demasiado larga para guardarla", sizeof out->msg);
+			return;
+		}
+		out->err = symtab_def_func(st, stmt.name, 0, NULL, txt, out->msg, sizeof out->msg);
+	} else if (stmt.kind == ST_ASSIGN) {
 		out->err = symtab_set_var(st, stmt.name, &v);
 		if (out->err) g3_strlcpy(out->msg, g3_err_name(out->err), sizeof out->msg);
-	} else if (v.kind != VAL_TEXT) {
+	} else if (v.kind != VAL_TEXT && !val_is_sym(&v)) {
 		symtab_set_ans(st, &v);
 	}
 }

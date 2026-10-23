@@ -115,6 +115,13 @@ static bool comp(Cmp *c, const Node *n)
 		if (n->bid == CONST_PI) return emit_const(c, M_PI);
 		if (n->bid == CONST_E) return emit_const(c, 2.71828182845904523536);
 		if (n->bid == CONST_I) return cfail(c, E_TYPE, "i no es graficable (valores complejos)");
+		const UFunc *lf = symtab_get_func(c->st, n->name);
+		if (lf && lf->np == 0) {   // definición diferida: se inserta su cuerpo
+			if (++c->inline_depth > 16) return cfail(c, E_RECURSION, "Anidamiento de funciones excesivo");
+			bool ok = comp(c, lf->body);
+			c->inline_depth--;
+			return ok;
+		}
 		const Value *sv = symtab_get_var(c->st, n->name);
 		if (sv) {
 			if (sv->kind != VAL_NUM || sv->n.kind == NUM_COMPLEX) return cfail(c, E_TYPE, "Variable no real");

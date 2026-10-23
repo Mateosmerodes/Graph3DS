@@ -12,7 +12,7 @@ typedef enum {
 	T_END, T_NUM, T_IDENT,
 	T_PLUS, T_MINUS, T_STAR, T_SLASH, T_CARET,
 	T_LP, T_RP, T_LB, T_RB, T_COMMA, T_SEMI,
-	T_BANG, T_PCT, T_DEGREE, T_SQRT, T_SQUARE, T_EQ,
+	T_BANG, T_PCT, T_DEGREE, T_SQRT, T_SQUARE, T_EQ, T_DEFINE,
 } TokType;
 
 typedef struct {
@@ -146,6 +146,11 @@ static bool lex(P *p, const char *src)
 		case '!': t->type = T_BANG; break;
 		case '%': t->type = T_PCT; break;
 		case '=': t->type = T_EQ; break;
+		case ':':
+			if (s[i + 1] != '=') return fail(p, E_SYNTAX, (int)i, "Se esperaba := (definicion)");
+			t->type = T_DEFINE;
+			i++;
+			break;
 		default: {
 			char m[48];
 			snprintf(m, sizeof m, "Caracter no valido en %d", (int)i + 1);
@@ -580,6 +585,17 @@ bool parse_stmt(const char *src, const ParseEnv *env, Arena *arena, Stmt *out, P
 		if (name_reserved(nm)) return fail(&p, E_NAME, 0, "Nombre reservado");
 		out->kind = ST_ASSIGN;
 		g3_strlcpy(out->name, nm, sizeof out->name);
+		p.i = 2;
+		out->lhs = parse_add(&p);
+		return out->lhs && expect_end(&p);
+	}
+	// ¿definición diferida?  IDENT ':=' expr  (se reevalúa en cada uso; símbolos libres)
+	if (p.tok[0].type == T_IDENT && p.tok[1].type == T_DEFINE) {
+		const char *nm = p.tok[0].name;
+		if (name_reserved(nm)) return fail(&p, E_NAME, 0, "Nombre reservado");
+		out->kind = ST_FUNCDEF;
+		g3_strlcpy(out->name, nm, sizeof out->name);
+		out->nparams = 0;
 		p.i = 2;
 		out->lhs = parse_add(&p);
 		return out->lhs && expect_end(&p);
