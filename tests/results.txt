@@ -56,5 +56,7 @@
    -> 15 superadas, 0 fallidas
 == 2D: areas en casos limite
    -> 26 superadas, 0 fallidas
+== inicio: catalogo de categorias
+   -> 110 superadas, 0 fallidas
 
-RESUMEN: 797 superadas, 0 fallidas (170 ms)
+RESUMEN: 907 superadas, 0 fallidas (170 ms)

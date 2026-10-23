@@ -37,6 +37,7 @@ void test_complex2(void);
 void test_vectors(void);
 void test_curves(void);
 void test_area(void);
+void test_catalog(void);
 
 int main(void)
 {
@@ -60,6 +61,7 @@ int main(void)
 	test_vectors();
 	test_curves();
 	test_area();
+	test_catalog();
 	suite_end();
 	double ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
 	printf("\nRESUMEN: %d superadas, %d fallidas (%.0f ms)\n", t_pass, t_fail, ms);

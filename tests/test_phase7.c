@@ -114,3 +114,48 @@ void test_area(void)
 		CHECK_NEAR(r.integral, (1 - cos(500.0)) / 50, 1e-9);
 	}
 }
+
+#include "ui/catalog.h"
+#include "math/equation.h"
+
+static uint8_t cat_buf[256 * 1024];
+
+void test_catalog(void)
+{
+	Arena ar;
+	SUITE("inicio: catalogo de categorias");
+	th_reset();
+	int tmpl = 0;
+	for (int c = 0; c < CAT_N; c++) {
+		const Category *k = &CATEGORIES[c];
+		CHECK(k->name && k->icon && k->desc);
+		CHECK((k->nitems > 0) != (k->act != CAT_NONE));     // o acción directa o lista
+		for (int i = 0; i < k->nitems; i++) {
+			const CatItem *it = &k->items[i];
+			CHECK(it->label && it->desc && it->act != CAT_NONE);
+			bool needs_t = it->act == CAT_CALC_TMPL || it->act == CAT_EQ_TMPL;
+			CHECK(needs_t == (it->tmpl != NULL));
+			if (!needs_t) continue;
+			tmpl++;
+			TS.complex_mode = it->complex;
+			if (it->act == CAT_CALC_TMPL) {
+				ev(it->tmpl);
+				if (TR.err) printf("   plantilla '%s': %s\n", it->tmpl, TR.msg);
+				CHECK(TR.err == E_OK);
+			} else {
+				EqSolution sol;
+				arena_init(&ar, cat_buf, sizeof cat_buf);
+				char msg[96] = "";
+				G3Err e = eq_solve_text(it->tmpl, "x", -10, 10, &TS, &TST, &ar, &sol, msg, sizeof msg);
+				if (e) printf("   ecuacion '%s': %s\n", it->tmpl, msg);
+				CHECK(e == E_OK);
+			}
+		}
+	}
+	TS.complex_mode = false;
+	CHECK(tmpl >= 20);
+	// resultados de algunas plantillas
+	CHECK_STR(ev("dot([1,2,3],[4,5,6])"), "32");
+	CHECK_STR(ev("cross([1,0,0],[0,1,0])"), "[0,0,1]");
+	CHECK_STR(ev("integ(x^2,x,0,3)"), "9");
+}

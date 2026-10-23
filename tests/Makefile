@@ -7,7 +7,7 @@ BUILD   := build
 
 CORE_SRC := $(wildcard ../src/core/*.c) $(wildcard ../src/parser/*.c) $(wildcard ../src/math/*.c) \
             $(wildcard ../src/graph2d/plot2d.c) $(wildcard ../src/graph3d/surface.c) ../src/graph3d/curve.c \
-            $(wildcard ../src/storage/*.c) ../src/ui/editor.c
+            $(wildcard ../src/storage/*.c) ../src/ui/editor.c ../src/ui/catalog.c
 TEST_SRC := $(wildcard *.c)
 
 OBJS := $(patsubst ../src/%.c,$(BUILD)/src/%.o,$(CORE_SRC)) $(patsubst %.c,$(BUILD)/t/%.o,$(TEST_SRC))
