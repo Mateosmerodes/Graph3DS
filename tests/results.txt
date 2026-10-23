@@ -50,5 +50,11 @@
    -> 23 superadas, 0 fallidas
 == graficas 3D: configuracion de la escena
    -> 17 superadas, 0 fallidas
+== 2D: areas entre funciones
+   -> 17 superadas, 0 fallidas
+== 2D: area bajo una curva (eje x)
+   -> 15 superadas, 0 fallidas
+== 2D: areas en casos limite
+   -> 26 superadas, 0 fallidas
 
-RESUMEN: 739 superadas, 0 fallidas (167 ms)
+RESUMEN: 797 superadas, 0 fallidas (170 ms)

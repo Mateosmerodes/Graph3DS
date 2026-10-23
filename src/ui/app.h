@@ -5,6 +5,7 @@
 #include "core/eval.h"
 #include "core/fexpr.h"
 #include "math/equation.h"
+#include "math/area.h"
 #include "graph2d/plot2d.h"
 #include "graph3d/surface.h"
 #include "storage/history.h"
@@ -52,6 +53,17 @@ typedef struct {
 	bool cursor_on;
 	u64 last_us;              // tiempo del último muestreo (medido)
 	long last_evals;
+	// área entre la función seleccionada (f) y otra función o el eje x (g)
+	bool area_on;             // panel de área activo
+	int area_g;               // índice de g (-1 = eje x)
+	double area_a, area_b;    // límites de integración
+	int area_pick;            // límite que fija A en el cursor (0 = a, 1 = b)
+	bool area_dirty;          // recalcular la integral
+	bool vis_dirty;           // recalcular intersecciones visibles y sombreado
+	G3Err area_err;
+	AreaResult area;
+	int nix;                  // intersecciones de f y g en la vista
+	double ix[AREA_MAX_X];
 } Graph2DState;
 
 typedef struct {

@@ -98,6 +98,24 @@ matriz singular, recursión/ciclo, no converge y "demasiado complejo" (límite d
 - Las asíntotas, saltos y zonas no definidas se cortan; los errores de cada función y los
   avisos ("no definida en esta vista", "muestreo limitado") aparecen abajo a la derecha.
 
+### Área entre funciones
+
+Botón **Área**: `f` es la función seleccionada y `g` otra función activa o el eje x (toca cada
+casilla para cambiarlas). Al entrar, `[a, b]` es el tramo entre las dos intersecciones que
+rodean el cursor (o la mitad central de la vista si no hay dos).
+
+- Límites: toca `a = …` / `b = …` para escribirlos (se admiten expresiones: `pi/2`), usa
+  "a = cursor" / "b = cursor", pulsa **A** (fija a y b alternativamente en el cursor) o
+  recorre los tramos entre intersecciones visibles con "< tramo" / "tramo >".
+- Resultados: **integral con signo** `∫(f−g)dx` (de a a b; cambia de signo si b < a) y **área
+  geométrica** `∫|f−g|dx` (siempre ≥ 0). Sombreado verde donde f > g y rojo donde f < g; las
+  intersecciones se marcan con puntos blancos.
+- Método: intersecciones por cambio de signo (bisección + Newton) y Gauss-Kronrod adaptativo
+  en cada tramo; se muestran el número de intersecciones y tramos, el error estimado y si no
+  se alcanzó la tolerancia. Las discontinuidades evitables (`sin(x)/x` en 0) se integran; con
+  una asíntota o una zona no definida no se da resultado (se explica el motivo).
+- **B** o "Salir" vuelven a la lista de funciones.
+
 ## Gráfica 3D
 
 Escena de hasta **4 objetos**, cada uno superficie `z = f(x,y)` o curva paramétrica
