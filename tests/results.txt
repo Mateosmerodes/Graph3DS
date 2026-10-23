@@ -26,5 +26,7 @@
    -> 23 superadas, 0 fallidas
 == editor de expresiones
    -> 11 superadas, 0 fallidas
+== simbolico: forma normal
+   -> 24 superadas, 0 fallidas
 
-RESUMEN: 476 superadas, 0 fallidas (170 ms)
+RESUMEN: 500 superadas, 0 fallidas (169 ms)

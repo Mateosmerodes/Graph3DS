@@ -30,6 +30,7 @@ void test_symbols(void);
 void test_graph(void);
 void test_storage(void);
 void test_editor(void);
+void test_poly(void);
 
 int main(void)
 {
@@ -46,6 +47,7 @@ int main(void)
 	test_graph();
 	test_storage();
 	test_editor();
+	test_poly();
 	suite_end();
 	double ms = 1000.0 * (double)(clock() - t0) / CLOCKS_PER_SEC;
 	printf("\nRESUMEN: %d superadas, %d fallidas (%.0f ms)\n", t_pass, t_fail, ms);
