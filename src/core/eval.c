@@ -4,6 +4,7 @@
 #include "math/symdiff.h"
 #include "math/rational.h"
 #include "math/symval.h"
+#include "math/eigen.h"
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -425,6 +426,46 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 	case BI_TRACE:
 		if (!want_mat(c, &a[0])) return VNONE;
 		return chk(c, mat_trace(a[0].m, &r), &r);
+	case BI_EIGVALS: {
+		if (!want_mat(c, &a[0])) return VNONE;
+		static EigenResult er;
+		char em[96];
+		G3Err e = eigen_compute(c->arena, c->set, a[0].m, &er, em, sizeof em);
+		if (e) return fail_v(c, e, em);
+		if (er.any_numeric) { c->used_numeric = true; c->last_num.method = "Aberth (raices del polinomio caracteristico)"; }
+		// todos reales y representables -> vector columna (con repeticiones por multiplicidad)
+		bool simple = true;
+		int total = 0;
+		for (int i = 0; i < er.count; i++) { if (er.v[i].complex) simple = false; total += er.v[i].mult; }
+		if (simple && total <= G3_MAT_MAX) {
+			m = mat_new(c->arena, total, 1);
+			if (!m) return fail_v(c, E_MEMORY, NULL);
+			int k = 0;
+			for (int i = 0; i < er.count; i++)
+				for (int j = 0; j < er.v[i].mult; j++) {
+					Num val;
+					if (num_is_zero(&er.v[i].re2)) val = er.v[i].re;
+					else num_add(&er.v[i].re, &er.v[i].re2, &val);   // a+√b: aproximación decimal
+					m->e[k++] = val;
+				}
+			return val_mat(m);
+		}
+		// con complejos: texto
+		char *buf = (char *)arena_alloc(c->arena, 400);
+		if (!buf) return fail_v(c, E_MEMORY, NULL);
+		size_t L = 0;
+		buf[0] = 0;
+		for (int i = 0; i < er.count && L < 380; i++) {
+			char t[96];
+			fmt_root(&er.v[i].re, &er.v[i].re2, &er.v[i].im, er.v[i].complex, c->set, false, t, sizeof t);
+			L += (size_t)snprintf(buf + L, 400 - L, "%s%s", i ? ", " : "", t);
+			if (er.v[i].mult > 1 && L < 380) L += (size_t)snprintf(buf + L, 400 - L, " (x%d)", er.v[i].mult);
+		}
+		Value tv = VNONE;
+		tv.kind = VAL_TEXT;
+		tv.text = buf;
+		return tv;
+	}
 	case BI_APPROX:
 		if (a[0].kind == VAL_MAT) {
 			m = mat_clone(c->arena, a[0].m);

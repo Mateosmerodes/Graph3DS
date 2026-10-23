@@ -67,6 +67,7 @@ static const BuiltinInfo table[] = {
 	{"trace", BI_TRACE, 1, 1, M, "trace(A)"},
 	{"zeros", BI_ZEROS, 2, 2, M, "zeros(f,c)"},
 	{"charpoly", BI_CHARPOLY, 1, 1, M, "charpoly(A)"},
+	{"eigvals", BI_EIGVALS, 1, 1, M, "eigvals(A)"},
 	{"deriv", BI_DERIV, 3, 3, S | C, "deriv(expr,x,x0)"},
 	{"integ", BI_INTEG, 4, 4, S | C, "integ(expr,x,a,b)"},
 	{"solve", BI_SOLVE, 3, 3, S, "solve(expr,x,x0)"},
