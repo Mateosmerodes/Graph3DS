@@ -96,6 +96,11 @@ void surf_color(float z, float zlo, float zhi, float *r, float *g, float *b)
 
 void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, int max_idx, SurfMeshInfo *info)
 {
+	surf_build_ex(g, zscale, NULL, v, idx, max_idx, info);
+}
+
+void surf_build_ex(const SurfGrid *g, float zscale, const float *tint, SurfVertex *v, uint16_t *idx, int max_idx, SurfMeshInfo *info)
+{
 	int n = g->n;
 	float zlo = g->zlo, zhi = g->zhi, zs = zhi - zlo;
 	memset(info, 0, sizeof *info);
@@ -111,7 +116,8 @@ void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, i
 			if (zz < zlo) zz = zlo;
 			if (zz > zhi) zz = zhi;
 			p->z = zscale * (2.0f * (zz - zlo) / zs - 1.0f);
-			surf_color(zz, zlo, zhi, &p->r, &p->g, &p->b);
+			if (tint) { p->r = tint[0]; p->g = tint[1]; p->b = tint[2]; }
+			else surf_color(zz, zlo, zhi, &p->r, &p->g, &p->b);
 		}
 	// sombreado difuso por vértice (normal por diferencias centrales), dos caras
 	const float lx = 0.4f, ly = -0.5f, lz = 0.77f;

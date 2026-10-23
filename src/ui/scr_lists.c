@@ -192,6 +192,7 @@ static void set_change(App *a, int i, int dir)
 			a->cfg.prefer_exact = d.prefer_exact;
 			a->cfg.mesh_n = d.mesh_n;
 			a->cfg.stereo = d.stereo;
+			a->cfg.stereo_depth = d.stereo_depth;
 			a->cfg.render_cpu = d.render_cpu;
 			a->cfg.quality = d.quality;
 			a->confirm = 0;

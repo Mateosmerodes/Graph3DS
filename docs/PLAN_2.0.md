@@ -70,3 +70,19 @@ persistencia.
 - **GPU de la Old 3DS**: el emulador no reproduce sus límites (lo demostró el fallo de
   `C3D_DrawElements`). Cada cambio de render necesita validación en la consola.
 - **Interfaz**: pasar de pestañas a categorías cambia hábitos; L/R seguirán recorriendo modos.
+
+## C. Fase 6 (resultado)
+
+- Nuevo `graph3d/curve.c`: muestreo de curvas (hasta 400 puntos), caja común con rango robusto
+  (recorte de extremos aislados), cintas cruzadas (12 vértices por segmento; la PICA200 no dibuja
+  líneas), cortes en puntos no definidos y en saltos.
+- Escena con 4 objetos (`AppConfig.obj[]`), migración de `surf.expr` (0.1.x) al objeto 1,
+  `stereo.depth` (0.2–1) que multiplica la separación del deslizador.
+- Presupuesto: las superficies se reducen para que todo quepa en `R3D_SCENE_VERTS` (72 000);
+  en modo CPU, presupuesto de 9 000 líneas por fotograma (4 500 por ojo en estéreo) para no
+  desbordar citro2d (`C2D_Init(24000)`); se detectó en el emulador con 2 superficies 64×64.
+- Pruebas: `tests/test_phase6.c` (curvas, indefinidos, asíntotas, caja, configuración y
+  migración). 739/739.
+- Verificado en Azahar: 1–4 objetos, edición de curva, error en un objeto sin afectar a los
+  demás, estéreo con profundidad, modo CPU y persistencia en `config.ini`.
+- **Sin verificar en Old 3DS**: tiempo de GPU con varios objetos y el efecto estéreo real.

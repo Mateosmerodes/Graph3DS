@@ -287,7 +287,8 @@ void test_storage(void)
 	CHECK(config_load(&c2, cp));
 	CHECK(c2.s.angle == ANG_DEG && c2.s.digits == 7 && c2.slots[2].enabled && c2.mesh_n == 48 && c2.stereo);
 	CHECK_STR(c2.slots[5].expr, "x^3 - x = 2");
-	CHECK_STR(c2.surf_expr, c.surf_expr);
+	CHECK_STR(c2.obj[0].e[0], c.obj[0].e[0]);
+	CHECK(c2.obj[1].type == OBJ_CURVE && c2.obj[1].t1 == c.obj[1].t1);
 	CHECK_NEAR(c2.view.xmin, -3.5, 0);
 	// valores fuera de rango en el archivo: se ignoran
 	f = fopen(cp, "w");

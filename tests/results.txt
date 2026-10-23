@@ -23,7 +23,7 @@
 == persistencia: historial
    -> 12 superadas, 0 fallidas
 == persistencia: definiciones y configuracion
-   -> 23 superadas, 0 fallidas
+   -> 24 superadas, 0 fallidas
 == editor de expresiones
    -> 11 superadas, 0 fallidas
 == simbolico: forma normal
@@ -44,5 +44,11 @@
    -> 23 superadas, 0 fallidas
 == calculo vectorial
    -> 22 superadas, 0 fallidas
+== graficas 3D: curvas parametricas
+   -> 18 superadas, 0 fallidas
+== graficas 3D: curvas con puntos no definidos y asintotas
+   -> 23 superadas, 0 fallidas
+== graficas 3D: configuracion de la escena
+   -> 17 superadas, 0 fallidas
 
-RESUMEN: 680 superadas, 0 fallidas (165 ms)
+RESUMEN: 739 superadas, 0 fallidas (167 ms)

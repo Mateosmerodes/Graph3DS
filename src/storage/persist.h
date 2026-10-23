@@ -8,6 +8,19 @@
 #include "graph3d/surface.h"
 
 #define GRAPH_SLOTS 6
+#define OBJ3D_MAX 4
+#define OBJ3D_EXPR 96
+
+typedef enum { OBJ_SURFACE = 0, OBJ_CURVE = 1 } Obj3DType;
+
+// Objeto de la escena 3D: superficie z = e[0](x,y) o curva (e[0], e[1], e[2])(t)
+typedef struct {
+	uint8_t type;
+	bool enabled;
+	uint8_t color;              // índice de la paleta
+	char e[3][OBJ3D_EXPR];
+	double t0, t1;              // intervalo del parámetro (curvas)
+} Obj3D;
 
 typedef struct {
 	char expr[G3_EXPR_MAX + 1];
@@ -21,10 +34,11 @@ typedef struct {
 	bool prefer_exact;          // mostrar forma exacta cuando exista
 	GraphSlot slots[GRAPH_SLOTS];
 	View2D view;
-	char surf_expr[G3_EXPR_MAX + 1];
+	Obj3D obj[OBJ3D_MAX];       // escena 3D
 	SurfDomain dom;
 	int mesh_n;
 	bool stereo;
+	float stereo_depth;         // intensidad del efecto estéreo (0.2 .. 1.0)
 	bool render_cpu;            // 3D dibujado por la CPU (malla de alambre) en vez de la GPU
 	bool debug_log;             // registro de diagnóstico en debug.log (clave "debug=1")
 	int quality;                // calidad 3D: 0 auto, 1 alta (siempre completa), 2 rápida (siempre reducida)

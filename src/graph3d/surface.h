@@ -41,6 +41,9 @@ void surf_analyze(SurfGrid *g);
 // Construye vértices e índices (triángulos). zscale: altura relativa de la caja.
 // Omite triángulos con vértices no definidos/recortados y saltos bruscos.
 void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, int max_idx, SurfMeshInfo *info);
+// Igual, con un color uniforme 'tint' (RGB 0..1) en lugar de la escala de alturas.
+// La normalización usa g->zlo/g->zhi (se pueden fijar a un rango común).
+void surf_build_ex(const SurfGrid *g, float zscale, const float *tint, SurfVertex *v, uint16_t *idx, int max_idx, SurfMeshInfo *info);
 // Triángulos de un nivel de detalle: step = 1 malla completa, 2 = una de cada dos
 // filas/columnas (usa los mismos vértices). Devuelve el número de índices.
 int surf_indices(const SurfGrid *g, const SurfVertex *v, float zscale, int step,

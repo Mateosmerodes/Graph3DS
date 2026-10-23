@@ -3,6 +3,7 @@
 #include "platform/gfx.h"
 #include "core/format.h"
 #include "platform/dbglog.h"
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -315,7 +316,10 @@ void app_draw(App *a)
 	float slider = st3d ? gfx_slider() : 0.0f;
 	int eyes = slider > 0.0f ? 2 : 1;
 	for (int eye = 0; eye < eyes; eye++) {
-		float iod = eyes == 2 ? (eye == 0 ? -slider / 3.0f : slider / 3.0f) : 0.0f;
+		// separación entre ojos: deslizador x intensidad elegida (0.2..1, limitada)
+		float depth = fminf(1.0f, fmaxf(0.2f, a->cfg.stereo_depth));
+		float sep = slider * depth / 3.0f;
+		float iod = eyes == 2 ? (eye == 0 ? -sep : sep) : 0.0f;
 		gfx_begin_top(eye, COL_BG);
 		if (a->ov != OV_NONE) ov_draw_top(a);
 		else draw_top_mode(a, eye, iod);

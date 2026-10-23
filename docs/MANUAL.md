@@ -100,17 +100,32 @@ matriz singular, recursión/ciclo, no converge y "demasiado complejo" (límite d
 
 ## Gráfica 3D
 
-- Superficie `z = f(x,y)`; toca la expresión (o pulsa A) para editarla y "Dominio" para fijar
-  `xmin, xmax, ymin, ymax` (se admiten expresiones como `-2pi`).
+Escena de hasta **4 objetos**, cada uno superficie `z = f(x,y)` o curva paramétrica
+`(x(t), y(t), z(t))`, dibujados en una caja común.
+
+- Fila de objetos: la **casilla** muestra u oculta el objeto; tocar el nombre lo selecciona y,
+  si ya estaba seleccionado, abre el editor (también **A**).
+- Superficie: se escribe `f(x,y)` (se acepta `z = …`). Curva: tres componentes separadas por
+  comas, `cos(t), sin(t), t/5`; el intervalo de `t` se fija tocando `t: [..]` (se admiten
+  expresiones como `4pi`).
+- **Tipo** cambia el objeto entre superficie y curva; el botón de color recorre 8 colores.
+- "Dominio" (`xmin, xmax, ymin, ymax`) es común a todas las superficies. Las curvas amplían el
+  rango de `z`; si no hay superficies, la caja se ajusta a las curvas. La parte de una curva
+  fuera del dominio x/y de las superficies no se dibuja.
 - **Circle Pad** o arrastrar en el recuadro táctil: girar. **Cruceta**: desplazar.
   **X / Y**: acercar / alejar. **SELECT**: cámara inicial. **B**: cancelar un cálculo largo.
-- Malla de 8×8 a 64×64 (botones − / +), altura relativa, "Recalcular", "Ejemplo" (recorre
-  `x^2+y^2`, `sin(sqrt(x^2+y^2))`, `x*y`, …).
-- Color: si el rango cruza `z = 0`, azul para negativos, blanco para cero y rojo para
-  positivos; la barra de la derecha muestra el rango. Los puntos no definidos y los saltos
-  bruscos dejan huecos; los valores extremos aislados se recortan (se indica en pantalla).
-- **Estéreo**: actívalo con el botón y usa el deslizador 3D de la consola. Solo actúa en este
-  modo; con el deslizador a 0 se ve en 2D.
+- Malla de 8×8 a 64×64 (botones − / +) y altura relativa. Si varios objetos no caben en el búfer
+  de la GPU, la malla de cada superficie se reduce automáticamente.
+- Color: con una sola superficie, color por altura (azul < 0, blanco = 0, rojo > 0) y barra de
+  rango; con varias, cada objeto usa su color y se muestra una leyenda. Los puntos no definidos
+  y los saltos bruscos dejan huecos (en las curvas, cortes); los valores extremos aislados se
+  recortan. Todo ello se indica en la línea de estado.
+- Un objeto con error se marca en rojo y los demás se siguen dibujando.
+- **Estéreo**: actívalo con el botón y usa el deslizador 3D de la consola. "prof." ajusta la
+  intensidad (20 %–100 %; 100 % es la separación máxima de las versiones anteriores). Con el
+  deslizador a 0 se ve en 2D.
+- Modo **Dibujo 3D: CPU** (menú): malla de alambre; si hay demasiadas líneas se dibuja una de
+  cada dos (o menos) y se indica "líneas reducidas".
 
 ## Ecuaciones
 

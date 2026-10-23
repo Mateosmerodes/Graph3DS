@@ -16,7 +16,22 @@ void config_default(AppConfig *c)
 		c->slots[i].color = (uint8_t)i;
 	}
 	view_reset(&c->view, 400, 240);
-	g3_strlcpy(c->surf_expr, "sin(sqrt(x^2+y^2))", sizeof c->surf_expr);
+	// escena 3D de ejemplo: una superficie activa, una curva y otra superficie inactivas
+	static const struct { uint8_t type; bool on; const char *e[3]; double t0, t1; } ex3[OBJ3D_MAX] = {
+		{OBJ_SURFACE, true, {"sin(sqrt(x^2+y^2))", "", ""}, 0, 1},
+		{OBJ_CURVE, false, {"4cos(t)", "4sin(t)", "t/4"}, 0, 12.566370614359172},
+		{OBJ_SURFACE, false, {"x*y/12", "", ""}, 0, 1},
+		{OBJ_CURVE, false, {"t", "0", "sin(t)"}, -6, 6},
+	};
+	for (int i = 0; i < OBJ3D_MAX; i++) {
+		c->obj[i].type = ex3[i].type;
+		c->obj[i].enabled = ex3[i].on;
+		c->obj[i].color = (uint8_t)i;
+		for (int k = 0; k < 3; k++) g3_strlcpy(c->obj[i].e[k], ex3[i].e[k], OBJ3D_EXPR);
+		c->obj[i].t0 = ex3[i].t0;
+		c->obj[i].t1 = ex3[i].t1;
+	}
+	c->stereo_depth = 0.6f;
 	c->dom.xmin = -6; c->dom.xmax = 6; c->dom.ymin = -6; c->dom.ymax = 6;
 	c->mesh_n = 32;
 	c->stereo = false;
@@ -45,7 +60,15 @@ bool config_save(const AppConfig *c, const char *path)
 		fprintf(f, "y%d.expr=%s\n", i + 1, c->slots[i].expr);
 	}
 	fprintf(f, "view=%.17g,%.17g,%.17g,%.17g\n", c->view.xmin, c->view.xmax, c->view.ymin, c->view.ymax);
-	fprintf(f, "surf.expr=%s\n", c->surf_expr);
+	for (int i = 0; i < OBJ3D_MAX; i++) {
+		const Obj3D *o = &c->obj[i];
+		fprintf(f, "obj%d.type=%s\n", i + 1, o->type == OBJ_CURVE ? "curve" : "surface");
+		fprintf(f, "obj%d.on=%d\n", i + 1, o->enabled);
+		fprintf(f, "obj%d.color=%d\n", i + 1, o->color);
+		for (int k = 0; k < 3; k++) fprintf(f, "obj%d.e%d=%s\n", i + 1, k + 1, o->e[k]);
+		fprintf(f, "obj%d.t=%.17g,%.17g\n", i + 1, o->t0, o->t1);
+	}
+	fprintf(f, "stereo.depth=%g\n", (double)c->stereo_depth);
 	fprintf(f, "surf.dom=%.17g,%.17g,%.17g,%.17g\n", c->dom.xmin, c->dom.xmax, c->dom.ymin, c->dom.ymax);
 	fprintf(f, "surf.n=%d\n", c->mesh_n);
 	fprintf(f, "surf.zscale=%g\n", (double)c->zscale);
@@ -97,7 +120,21 @@ bool config_load(AppConfig *c, const char *path)
 			View2D vw;
 			if (four(v, &vw.xmin, &vw.xmax, &vw.ymin, &vw.ymax) && view_valid(&vw)) c->view = vw;
 		}
-		else if (!strcmp(k, "surf.expr")) g3_strlcpy(c->surf_expr, v, sizeof c->surf_expr);
+		// formato 0.1.x: una sola superficie -> objeto 1
+		else if (!strcmp(k, "surf.expr")) { c->obj[0].type = OBJ_SURFACE; g3_strlcpy(c->obj[0].e[0], v, OBJ3D_EXPR); }
+		else if (!strncmp(k, "obj", 3) && k[3] >= '1' && k[3] < '1' + OBJ3D_MAX && k[4] == '.') {
+			Obj3D *o = &c->obj[k[3] - '1'];
+			const char *sub = k + 5;
+			if (!strcmp(sub, "type")) o->type = !strcmp(v, "curve") ? OBJ_CURVE : OBJ_SURFACE;
+			else if (!strcmp(sub, "on")) o->enabled = iv != 0;
+			else if (!strcmp(sub, "color")) o->color = (uint8_t)(iv & 7);
+			else if (sub[0] == 'e' && sub[1] >= '1' && sub[1] <= '3' && !sub[2]) g3_strlcpy(o->e[sub[1] - '1'], v, OBJ3D_EXPR);
+			else if (!strcmp(sub, "t")) {
+				double a, b;
+				if (sscanf(v, "%lf,%lf", &a, &b) == 2 && a < b && b - a < 1e6) { o->t0 = a; o->t1 = b; }
+			}
+		}
+		else if (!strcmp(k, "stereo.depth")) { float d = (float)atof(v); if (d >= 0.2f && d <= 1.0f) c->stereo_depth = d; }
 		else if (!strcmp(k, "surf.dom")) {
 			SurfDomain d;
 			if (four(v, &d.xmin, &d.xmax, &d.ymin, &d.ymax) && d.xmax > d.xmin && d.ymax > d.ymin) c->dom = d;

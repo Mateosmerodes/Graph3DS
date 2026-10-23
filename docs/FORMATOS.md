@@ -37,8 +37,14 @@ Formato `clave=valor`:
 | `exact` | 0 / 1 (resultado preferido) |
 | `yN.on`, `yN.color`, `yN.style`, `yN.expr` | funciones 2D (N = 1..6; color 0..7; estilo 0..2) |
 | `view` | `xmin,xmax,ymin,ymax` de la vista 2D |
-| `surf.expr`, `surf.dom`, `surf.n`, `surf.zscale` | superficie 3D |
+| `surf.dom`, `surf.n`, `surf.zscale` | dominio x/y común, malla y altura de la escena 3D |
+| `objN.type` | `surface` / `curve` (N = 1..4, objetos de la escena 3D) |
+| `objN.on`, `objN.color` | activado 0 / 1; color 0..7 |
+| `objN.e1`, `objN.e2`, `objN.e3` | superficie: `e1` = f(x,y); curva: x(t), y(t), z(t) (máx. 95 caracteres) |
+| `objN.t` | `t0,t1` intervalo del parámetro de una curva (t0 < t1) |
+| `surf.expr` | formato 0.1.x: se lee como `obj1.e1` (superficie); ya no se escribe |
 | `stereo` | 0 / 1 |
+| `stereo.depth` | intensidad del estéreo 0.2..1 (fuera de rango se ignora) |
 | `eq.range` | `a,b` intervalo de búsqueda de raíces |
 
 ## history.txt — historial

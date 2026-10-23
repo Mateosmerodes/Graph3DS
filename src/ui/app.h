@@ -55,9 +55,17 @@ typedef struct {
 } Graph2DState;
 
 typedef struct {
-	FxProg prog;
-	G3Err err;
+	G3Err err;                // primer error de los objetos activos
 	char msg[80];
+	int sel;                  // objeto seleccionado en el panel (0..OBJ3D_MAX-1)
+	int nsurf, ncurve;        // objetos dibujables (activos y sin error)
+	bool colormap;            // una sola superficie: color por altura y barra de color
+	int comp_i;               // superficie que se está calculando
+	int surf_done;            // superficies ya calculadas
+	int tris_total;           // triángulos de la escena completa
+	int dropped;              // triángulos omitidos (huecos/saltos)
+	int breaks;               // cortes en curvas (no definidas o saltos)
+	bool curve_clipped;       // curvas con valores extremos fuera de la caja
 	bool compiled;
 	bool computing;
 	bool mesh_ready;
