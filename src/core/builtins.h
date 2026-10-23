@@ -20,9 +20,10 @@ typedef enum {
 	// --- matrices y vectores ---
 	BI_DET, BI_INV, BI_TRANS, BI_IDENT, BI_DOT, BI_CROSS, BI_NORM, BI_LINSOLVE,
 	BI_RREF, BI_RANK, BI_TRACE, BI_ZEROS,
-	BI_CHARPOLY, BI_EIGVALS,
+	BI_CHARPOLY, BI_EIGVALS, BI_UNIT, BI_ANGLE,
 	// --- formas especiales (reciben la expresión sin evaluar) ---
 	BI_DERIV, BI_INTEG, BI_SOLVE, BI_BISECT, BI_SUM, BI_PROD, BI_DIFF,
+	BI_GRAD, BI_DIV, BI_ROT,
 	// --- conversión de presentación ---
 	BI_FRAC, BI_APPROX,
 	BI_COUNT

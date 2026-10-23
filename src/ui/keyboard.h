@@ -20,7 +20,7 @@ typedef struct {
 
 #define KB_COLS 6
 #define KB_ROWS 5
-#define KB_PAGES 4
+#define KB_PAGES 5
 
 typedef struct {
 	int page;

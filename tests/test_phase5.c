@@ -56,3 +56,68 @@ void test_complex2(void)
 	TS.complex_mode = false;
 	th_reset();
 }
+
+void test_vectors(void)
+{
+	SUITE("vectores");
+	th_reset();
+	CHECK_STR(ev("[1,2,3] + [4,5,6]"), "[5,7,9]");
+	CHECK_STR(ev("[1,2,3] - [4,5,6]"), "[-3,-3,-3]");
+	CHECK_STR(ev("dot([1,2,3],[4,5,6])"), "32");
+	CHECK_STR(ev("cross([1,0,0],[0,1,0])"), "[0,0,1]");
+	CHECK_STR(ev("norm([3,4])"), "5");
+	CHECK_STR(ev("norm([1,1,1,1])"), "2");                    // dimensión 4
+	CHECK_STR(ev("unit([3,4])"), "[3/5,4/5]");
+	CHECK_STR(ev("unit([1,1])"), "[sqrt(2)/2,sqrt(2)/2]");
+	CHECK_STR(ev("angle([1,0],[0,1])"), "pi/2");
+	CHECK_STR(ev("angle([1,0],[1,1])"), "pi/4");
+	TS.angle = ANG_DEG;
+	CHECK_STR(ev("angle([1,0],[-1,0])"), "180");
+	TS.angle = ANG_RAD;
+	CHECK_NEAR(evd("angle([1,2,3],[3,2,1])"), acos(10.0 / 14.0), 1e-12);
+	CHECK(everr("unit([0,0])") == E_DIV0);
+	CHECK(everr("angle([0,0],[1,1])") == E_DOMAIN);
+	CHECK(everr("angle([1,0],[1,0,0])") == E_DIM);
+	CHECK(everr("cross([1,2,3,4],[1,2,3,4])") == E_DIM);   // solo en 3D
+	CHECK(everr("dot([1,2],[1,2,3])") == E_DIM);
+	// componentes simbólicas
+	CHECK(everr("u := [a,b,c]") == E_OK);
+	CHECK(everr("v := [d,f,g]") == E_OK);
+	CHECK_STR(ev("dot(u,v)"), "a*d+b*f+c*g");
+	CHECK_STR(ev("cross(u,v)"), "[b*g-c*f,-a*g+c*d,-b*d+a*f]");
+	CHECK_STR(ev("norm(u)"), "sqrt(a^2+b^2+c^2)");
+	CHECK_STR(ev("dot(cross(u,v),u)"), "0");                // identidad exacta
+
+	SUITE("calculo vectorial");
+	// gradiente
+	CHECK_STR(ev("grad(x^2*y + z, [x,y,z])"), "[2*x*y,x^2,1]");
+	CHECK_STR(ev("grad(x^2*y + z, [x,y,z], [1,2,3])"), "[4,1,1]");
+	CHECK_STR(ev("grad(sin(x)*y, [x,y])"), "[cos(x)*y,sin(x)]");
+	// divergencia y rotacional
+	CHECK_STR(ev("div([x^2, x*y, z], [x,y,z])"), "3*x+1");
+	CHECK_STR(ev("div([x^2, x*y, z], [x,y,z], [1,1,1])"), "4");
+	CHECK_STR(ev("rot([-y, x, 0], [x,y,z])"), "[0,0,2]");
+	CHECK_STR(ev("rot([y*z, x*z, x*y], [x,y,z])"), "[0,0,0]");   // campo conservativo
+	CHECK_STR(ev("div(rot([x*y, y*z, z*x], [x,y,z]), [x,y,z])"), "0");   // div(rot F) = 0
+	CHECK_STR(ev("rot(grad(x*y*z, [x,y,z]), [x,y,z])"), "[0,0,0]");      // rot(grad f) = 0
+	// las variables de coordenadas son símbolos aunque tengan valor global
+	ev("x = 5");
+	CHECK_STR(ev("grad(x^2, [x])"), "[2*x]");
+	CHECK_STR(ev("grad(x^2, x, 3)"), "[6]");
+	// validaciones de tipo
+	CHECK(everr("grad([x,y], [x,y])") == E_TYPE);            // grad requiere escalar
+	CHECK(everr("div(x*y, [x,y])") == E_TYPE);               // div requiere campo
+	CHECK(everr("div([x,y,z], [x,y])") == E_DIM);
+	CHECK(everr("rot([x,y], [x,y])") == E_DIM);              // rot requiere 3D
+	CHECK(everr("grad(x, [x,x])") == E_ARGS);
+	CHECK(everr("grad(x, [1,2])") == E_ARGS);
+	CHECK(everr("grad(x*y, [x,y], [1,2,3])") == E_DIM);
+	// sin derivada simbólica: numérica en un punto (marcada como aproximada)
+	CHECK(everr("grad(floor(x)*y, [x,y])") == E_TYPE);
+	ev("grad(x*abs(y), [x,y], [2,3])");
+	CHECK(TR.err == E_OK);
+	CHECK_STR(ev("grad(x*abs(y), [x,y], [2,3])"), "[3,2]");    // abs: sign(y)*... simbólica
+	ev("grad(floor(x) + y^2, [x,y], [0.5, 2])");
+	CHECK(TR.err == E_OK && TR.numeric && !TR.exact);
+	th_reset();
+}

@@ -36,7 +36,14 @@ static const KeyDef pages[KB_PAGES][KB_ROWS][KB_COLS] = {
 		 {"M-", NULL, KA_MSUB, KS_CTL}, {"MC", NULL, KA_MC, KS_CTL}, F("round", "round(")},
 		{BOTTOM_ROW},
 	},
-	{ // 3: letras (variables y funciones)
+	{ // 3: vectores, complejos y cálculo vectorial (2.0)
+		{O("\xE2\x88\xA0", "\xE2\x88\xA0"), F("i", "i"), F("conj", "conj("), F("arg", "arg("), F("\xE2\x86\x92pol", "topolar("), F("\xE2\x86\x92rect", "torect(")},
+		{F("unit", "unit("), F("angle", "angle("), F("dot", "dot("), F("cross", "cross("), F("norm", "norm("), O(";", ";")},
+		{F("grad", "grad("), F("div", "div("), F("rot", "rot("), O("[", "["), O("]", "]"), O(",", ",")},
+		{F("P(\xCE\xBB)", "charpoly("), F("eigvals", "eigvals("), O(":=", ":="), I("x", "x"), I("y", "y"), I("z", "z")},
+		{BOTTOM_ROW},
+	},
+	{ // 4: letras (variables y funciones)
 		{I("a", "a"), I("b", "b"), I("c", "c"), I("d", "d"), I("f", "f"), I("g", "g")},
 		{I("h", "h"), I("k", "k"), I("m", "m"), I("n", "n"), I("p", "p"), I("q", "q")},
 		{I("r", "r"), I("s", "s"), I("t", "t"), I("u", "u"), I("v", "v"), I("w", "w")},
@@ -45,7 +52,7 @@ static const KeyDef pages[KB_PAGES][KB_ROWS][KB_COLS] = {
 	},
 };
 
-static const char *const page_names[KB_PAGES] = {"123", "f(x)", "C\xC3\xA1lc", "abc"};
+static const char *const page_names[KB_PAGES] = {"123", "f(x)", "C\xC3\xA1lc", "Vec/C", "abc"};
 
 const char *kb_page_name(int page) { return page_names[page % KB_PAGES]; }
 

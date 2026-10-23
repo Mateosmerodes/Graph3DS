@@ -235,9 +235,181 @@ Node *eval_inline_user(EvalCtx *c, const Node *n, int depth)
 	return m;
 }
 
+// ---------------------------------------------------------------- cálculo vectorial
+
+// AST de un valor escalar (numérico o simbólico)
+static Node *value_node(EvalCtx *c, const Value *v)
+{
+	if (v->kind == VAL_EXPR) return v->expr;
+	if (v->kind == VAL_NUM) return ast_num(c->arena, v->n);
+	return NULL;
+}
+
+// componentes de un vector (VAL_MAT o VAL_SMAT 1xn / nx1) como AST
+static int vector_nodes(EvalCtx *c, const Value *v, Node **out, int max)
+{
+	int n;
+	if (v->kind == VAL_MAT) {
+		n = vec_len(v->m);
+		if (n < 0 || n > max) return -1;
+		for (int i = 0; i < n; i++) out[i] = ast_num(c->arena, v->m->e[i]);
+		return n;
+	}
+	if (v->kind == VAL_SMAT) {
+		int r = v->sm->rows, k = v->sm->cols;
+		if (r != 1 && k != 1) return -1;
+		n = r * k;
+		if (n > max) return -1;
+		for (int i = 0; i < n; i++) out[i] = v->sm->e[i];
+		return n;
+	}
+	return -1;
+}
+
+typedef struct { EvalCtx *c; const Node *expr; int nv; const char *const *names; double *pt; int var; } MultiClosure;
+
+static double multi_closure(void *ud, double x, G3Err *err)
+{
+	MultiClosure *m = (MultiClosure *)ud;
+	EvalCtx *c = m->c;
+	size_t mk = arena_mark(c->arena);
+	int saved = c->nloc;
+	for (int i = 0; i < m->nv; i++)
+		if (!push_local(c, m->names[i], val_num(num_real(i == m->var ? x : m->pt[i])))) { *err = c->err; return NAN; }
+	Value v = eval_node(c, m->expr);
+	c->nloc = saved;
+	arena_release(c->arena, mk);
+	if (c->err) {
+		G3Err e = c->err;
+		if (e == E_DOMAIN || e == E_DIV0 || e == E_OVERFLOW || e == E_NONFINITE) { c->err = E_OK; c->msg[0] = 0; return NAN; }
+		*err = e;
+		return NAN;
+	}
+	if (v.kind != VAL_NUM || v.n.kind == NUM_COMPLEX) return NAN;
+	return num_to_double(&v.n);
+}
+
+// derivada parcial de 'f' respecto a names[k]: simbólica (normalizada) o, si no
+// existe y hay punto, numérica (Ridders). Devuelve el valor (simbólico o numérico).
+static bool partial(EvalCtx *c, Node *f, int k, int nv, const char *const *names, double *pt, bool have_pt, Value *out)
+{
+	G3Err e = E_OK;
+	char msg[64] = "";
+	Node *d = sym_diff(c->arena, f, names[k], c->set, &e, msg, sizeof msg);
+	if (d) {
+		SymEnv env = {c->arena, c->set, ""};
+		if ((e = sym_from_node(&env, d, out))) { eval_fail(c, e, "%s", env.msg); return false; }
+		if (!have_pt) return true;
+		// se evalúa en el punto
+		Node *dn = value_node(c, out);
+		if (!dn) { eval_fail(c, E_TYPE, NULL); return false; }
+		int saved = c->nloc;
+		for (int i = 0; i < nv; i++)
+			if (!push_local(c, names[i], val_num(num_real(pt[i])))) return false;
+		Value v = eval_node(c, dn);
+		c->nloc = saved;
+		if (c->err) return false;
+		*out = v;
+		return true;
+	}
+	if (!have_pt) {
+		eval_fail(c, E_TYPE, "Derivada simbolica no disponible (%s): indica un punto", msg[0] ? msg : "funcion");
+		return false;
+	}
+	MultiClosure mc = {c, f, nv, names, pt, k};
+	NumResult r;
+	e = nd_derivative(multi_closure, &mc, pt[k], &r);
+	if (c->err) return false;
+	c->last_num = r;
+	c->used_numeric = true;
+	if (e) { eval_fail(c, e, "%s: %s", g3_err_name(e), r.why ? r.why : r.method); return false; }
+	*out = val_num(num_real(r.value));
+	return true;
+}
+
+static Value vector_calculus(EvalCtx *c, const Node *n)
+{
+	BuiltinId id = (BuiltinId)n->bid;
+	const char *names[6];
+	int nv = 0;
+	const Node *vn = n->k[1];
+	if (vn->type == N_VAR && vn->bid < 0 && !name_reserved(vn->name)) names[nv++] = vn->name;
+	else if (vn->type == N_MAT && (vn->rows == 1 || vn->cols == 1) && vn->nk <= 6) {
+		for (int i = 0; i < vn->nk; i++) {
+			const Node *v = vn->k[i];
+			if (v->type != N_VAR || v->bid >= 0 || name_reserved(v->name)) return fail_v(c, E_ARGS, "Las variables deben ser nombres: [x,y,z]");
+			for (int j = 0; j < nv; j++) if (!strcmp(names[j], v->name)) return fail_v(c, E_ARGS, "Variable repetida");
+			names[nv++] = v->name;
+		}
+	} else return fail_v(c, E_ARGS, "2o argumento: lista de variables [x,y,z]");
+	// punto opcional (se evalúa antes de ligar las variables)
+	double pt[6] = {0};
+	bool have_pt = n->nk >= 3;
+	if (have_pt) {
+		Value p = eval_node(c, n->k[2]);
+		if (c->err) return VNONE;
+		if (p.kind == VAL_NUM && nv == 1 && p.n.kind != NUM_COMPLEX) pt[0] = num_to_double(&p.n);
+		else if (p.kind == VAL_MAT && vec_len(p.m) == nv) for (int i = 0; i < nv; i++) pt[i] = num_to_double(&p.m->e[i]);
+		else return fail_v(c, E_DIM, "El punto debe tener tantas coordenadas como variables");
+	}
+	// F con las variables de coordenadas como símbolos (aunque tengan valor global)
+	int saved = c->nloc;
+	bool saved_sym = c->symbolic;
+	for (int i = 0; i < nv; i++) {
+		Value s;
+		SymEnv env = {c->arena, c->set, ""};
+		if (sym_symbol(&env, names[i], &s) || !push_local(c, names[i], s)) { c->nloc = saved; return fail_v(c, E_MEMORY, NULL); }
+	}
+	c->symbolic = true;
+	Value F = eval_node(c, n->k[0]);
+	c->symbolic = saved_sym;
+	c->nloc = saved;
+	if (c->err) return VNONE;
+	Value comp[6];
+	if (id == BI_GRAD) {
+		Node *f = value_node(c, &F);
+		if (!f) return fail_v(c, E_TYPE, "grad requiere una funcion escalar");
+		for (int k = 0; k < nv; k++)
+			if (!partial(c, f, k, nv, names, pt, have_pt, &comp[k])) return VNONE;
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		G3Err e = sym_matrix(&env, 1, nv, comp, &out);
+		return sym_res(c, e, &env, &out);
+	}
+	Node *Fc[6];
+	int nf = vector_nodes(c, &F, Fc, 6);
+	if (nf < 0) return fail_v(c, E_TYPE, id == BI_DIV ? "div requiere un campo vectorial" : "rot requiere un campo vectorial");
+	if (id == BI_DIV) {
+		if (nf != nv) return fail_v(c, E_DIM, "div: el campo y las variables deben tener la misma dimension");
+		Value acc = val_num(num_int(0));
+		for (int k = 0; k < nv; k++) {
+			Value d;
+			if (!partial(c, Fc[k], k, nv, names, pt, have_pt, &d)) return VNONE;
+			acc = binop(c, N_ADD, acc, d);
+			if (c->err) return VNONE;
+		}
+		return acc;
+	}
+	// rot: solo campos de 3 componentes en 3 variables
+	if (nf != 3 || nv != 3) return fail_v(c, E_DIM, "rot requiere un campo 3D en 3 variables");
+	static const int idx[3][4] = {{2, 1, 1, 2}, {0, 2, 2, 0}, {1, 0, 0, 1}};  // (dR/dy - dQ/dz), ...
+	for (int i = 0; i < 3; i++) {
+		Value d1, d2;
+		if (!partial(c, Fc[idx[i][0]], idx[i][1], nv, names, pt, have_pt, &d1)) return VNONE;
+		if (!partial(c, Fc[idx[i][2]], idx[i][3], nv, names, pt, have_pt, &d2)) return VNONE;
+		comp[i] = binop(c, N_SUB, d1, d2);
+		if (c->err) return VNONE;
+	}
+	SymEnv env = {c->arena, c->set, ""};
+	Value out;
+	G3Err e = sym_matrix(&env, 1, 3, comp, &out);
+	return sym_res(c, e, &env, &out);
+}
+
 static Value special_form(EvalCtx *c, const Node *n)
 {
 	BuiltinId id = (BuiltinId)n->bid;
+	if (id == BI_GRAD || id == BI_DIV || id == BI_ROT) return vector_calculus(c, n);
 	const char *var = var_arg(c, n->k[1]);
 	if (!var) return VNONE;
 	const Node *expr = n->k[0];
@@ -350,6 +522,111 @@ static Value special_form(EvalCtx *c, const Node *n)
 
 // ---------------------------------------------------------------- funciones predefinidas
 
+// ---------------------------------------------------------------- vectores (numéricos y simbólicos)
+
+// componentes de un vector como valores escalares
+static int vec_values(EvalCtx *c, const Value *v, Value *out, int max)
+{
+	Node *nodes[G3_MAT_MAX];
+	if (v->kind == VAL_MAT) {
+		int n = vec_len(v->m);
+		if (n < 0 || n > max) return -1;
+		for (int i = 0; i < n; i++) out[i] = val_num(v->m->e[i]);
+		return n;
+	}
+	int n = vector_nodes(c, v, nodes, max);
+	for (int i = 0; i < n; i++) {
+		SymEnv env = {c->arena, c->set, ""};
+		if (sym_from_node(&env, nodes[i], &out[i])) return -1;
+	}
+	return n;
+}
+
+static Value vec_dot_v(EvalCtx *c, const Value *u, const Value *v)
+{
+	Value a[G3_MAT_MAX], b[G3_MAT_MAX];
+	int n = vec_values(c, u, a, G3_MAT_MAX), m = vec_values(c, v, b, G3_MAT_MAX);
+	if (n < 0 || m < 0) return fail_v(c, E_TYPE, "Se esperaban vectores");
+	if (n != m) return fail_v(c, E_DIM, "Vectores de distinta dimension");
+	Value acc = val_num(num_int(0));
+	for (int i = 0; i < n && !c->err; i++) acc = binop(c, N_ADD, acc, binop(c, N_MUL, a[i], b[i]));
+	return acc;
+}
+
+static Value vec_norm_v(EvalCtx *c, const Value *u)
+{
+	Value d = vec_dot_v(c, u, u);
+	if (c->err) return VNONE;
+	if (d.kind == VAL_NUM) {
+		Num r;
+		return chk(c, num_func1(BI_SQRT, &d.n, c->set, &r), &r);
+	}
+	SymEnv env = {c->arena, c->set, ""};
+	Value out;
+	G3Err e = sym_call(&env, BI_SQRT, "sqrt", &d, 1, &out);
+	return sym_res(c, e, &env, &out);
+}
+
+static Value vector_func(EvalCtx *c, BuiltinId id, const Value *a)
+{
+	switch (id) {
+	case BI_DOT: return vec_dot_v(c, &a[0], &a[1]);
+	case BI_NORM:
+		if (a[0].kind == VAL_NUM || a[0].kind == VAL_EXPR) {
+			SymEnv env = {c->arena, c->set, ""};
+			Value out;
+			if (a[0].kind == VAL_NUM) { Num r; return chk(c, num_func1(BI_ABS, &a[0].n, c->set, &r), &r); }
+			G3Err e = sym_call(&env, BI_ABS, "abs", &a[0], 1, &out);
+			return sym_res(c, e, &env, &out);
+		}
+		return vec_norm_v(c, &a[0]);
+	case BI_UNIT: {
+		Value nv = vec_norm_v(c, &a[0]);
+		if (c->err) return VNONE;
+		if (nv.kind == VAL_NUM && num_is_zero(&nv.n)) return fail_v(c, E_DIV0, "unit: vector nulo");
+		return binop(c, N_DIV, a[0], nv);
+	}
+	case BI_ANGLE: {
+		Value d = vec_dot_v(c, &a[0], &a[1]);
+		if (c->err) return VNONE;
+		Value n1 = vec_norm_v(c, &a[0]), n2 = vec_norm_v(c, &a[1]);
+		if (c->err) return VNONE;
+		if ((n1.kind == VAL_NUM && num_is_zero(&n1.n)) || (n2.kind == VAL_NUM && num_is_zero(&n2.n)))
+			return fail_v(c, E_DOMAIN, "angulo con un vector nulo");
+		Value cs = binop(c, N_DIV, d, binop(c, N_MUL, n1, n2));
+		if (c->err) return VNONE;
+		if (cs.kind == VAL_NUM) {
+			if (cs.n.kind == NUM_REAL) {   // redondeo: |cos| apenas mayor que 1
+				if (cs.n.re > 1 && cs.n.re < 1 + 1e-12) cs.n.re = 1;
+				if (cs.n.re < -1 && cs.n.re > -1 - 1e-12) cs.n.re = -1;
+			}
+			Num r;
+			return chk(c, num_func1(BI_ACOS, &cs.n, c->set, &r), &r);
+		}
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		G3Err e = sym_call(&env, BI_ACOS, "acos", &cs, 1, &out);
+		return sym_res(c, e, &env, &out);
+	}
+	case BI_CROSS: {
+		Value u[G3_MAT_MAX], v[G3_MAT_MAX];
+		int n = vec_values(c, &a[0], u, G3_MAT_MAX), m = vec_values(c, &a[1], v, G3_MAT_MAX);
+		if (n < 0 || m < 0) return fail_v(c, E_TYPE, "Se esperaban vectores");
+		if (n != 3 || m != 3) return fail_v(c, E_DIM, "El producto vectorial solo esta definido en 3 dimensiones");
+		Value r[3];
+		static const int ix[3][2] = {{1, 2}, {2, 0}, {0, 1}};
+		for (int i = 0; i < 3 && !c->err; i++)
+			r[i] = binop(c, N_SUB, binop(c, N_MUL, u[ix[i][0]], v[ix[i][1]]), binop(c, N_MUL, u[ix[i][1]], v[ix[i][0]]));
+		if (c->err) return VNONE;
+		SymEnv env = {c->arena, c->set, ""};
+		Value out;
+		G3Err e = sym_matrix(&env, 1, 3, r, &out);
+		return sym_res(c, e, &env, &out);
+	}
+	default: return fail_v(c, E_TYPE, NULL);
+	}
+}
+
 static Value call_builtin(EvalCtx *c, const Node *n)
 {
 	const BuiltinInfo *bi = builtin_get((BuiltinId)n->bid);
@@ -365,6 +642,9 @@ static Value call_builtin(EvalCtx *c, const Node *n)
 	Matrix *m;
 	int64_t k1, k2;
 	BuiltinId id = bi->id;
+	// vectores: misma ruta para componentes numéricas y simbólicas
+	if (id == BI_DOT || id == BI_CROSS || id == BI_NORM || id == BI_UNIT || id == BI_ANGLE)
+		return vector_func(c, id, a);
 	bool any_sym = false;
 	for (int i = 0; i < n->nk && i < 4; i++) any_sym |= val_is_sym(&a[i]);
 	if (any_sym || id == BI_CHARPOLY) {

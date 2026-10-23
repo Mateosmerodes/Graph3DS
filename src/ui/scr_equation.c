@@ -149,7 +149,7 @@ void eq_update(App *a, const Input *in)
 		if (in->down & KEY_X) solve_single(a);
 		if (!in->t_down) return;
 		if (touch_in(in, 0, S_ROW1, BOT_W, 34)) { edit_begin(a, "Ecuaci\xC3\xB3n", e->text, on_edit_eq, 0); a->kb.page = 0; }
-		else if (touch_in(in, 0, S_ROW2, 110, 28)) { edit_begin(a, "Variable inc\xC3\xB3gnita", e->var, on_edit_var, 0); a->kb.page = 3; }
+		else if (touch_in(in, 0, S_ROW2, 110, 28)) { edit_begin(a, "Variable inc\xC3\xB3gnita", e->var, on_edit_var, 0); a->kb.page = 4; }
 		else if (touch_in(in, 112, S_ROW2, BOT_W - 112, 28)) {
 			char t[48];
 			snprintf(t, sizeof t, "%d,%d", a->cfg.eq_lo, a->cfg.eq_hi);

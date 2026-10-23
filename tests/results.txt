@@ -40,5 +40,9 @@
    -> 7 superadas, 0 fallidas
 == complejos: forma polar y conversiones
    -> 29 superadas, 0 fallidas
+== vectores
+   -> 23 superadas, 0 fallidas
+== calculo vectorial
+   -> 22 superadas, 0 fallidas
 
-RESUMEN: 635 superadas, 0 fallidas (168 ms)
+RESUMEN: 680 superadas, 0 fallidas (165 ms)
