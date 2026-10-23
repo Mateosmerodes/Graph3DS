@@ -27,4 +27,4 @@
 == editor de expresiones
    -> 11 superadas, 0 fallidas
 
-RESUMEN: 471 superadas, 0 fallidas (192 ms)
+RESUMEN: 471 superadas, 0 fallidas (175 ms)

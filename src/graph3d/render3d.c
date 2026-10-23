@@ -7,15 +7,21 @@
 #include "platform/dbglog.h"
 
 #define MAX_AXIS_VERTS 600
+#define MAX_MESH_VERTS ((SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6)
 
+// Un único búfer de vértices (memoria lineal) con los ejes al principio y la malla
+// detrás, como lista de triángulos sin índices. Se configura UNA vez por fotograma
+// y se dibuja con C3D_DrawArrays. En una Old 3DS real, la versión anterior
+// (C3D_DrawElements + cambio de búfer a mitad de fotograma) colgaba la GPU; en el
+// emulador funcionaba.
 static DVLB_s *dvlb;
 static shaderProgram_s prog;
 static int u_proj, u_mv;
 static C3D_AttrInfo attr;
-static SurfVertex *vbo;
-static uint16_t *ibo;
-static SurfVertex *axes;
-static int nidx, naxes;
+static SurfVertex *vbuf;     // [ejes | malla]
+static SurfVertex *axes;     // = vbuf
+static SurfVertex *mesh;     // = vbuf + MAX_AXIS_VERTS
+static int nmesh, naxes;
 static bool ready;
 static float axes_zscale = -1;
 
@@ -85,23 +91,20 @@ bool r3d_init(void)
 	AttrInfo_Init(&attr);
 	AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 3);
 	AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 3);
-	vbo = (SurfVertex *)linearAlloc(sizeof(SurfVertex) * SURF_MAX_N * SURF_MAX_N);
-	ibo = (uint16_t *)linearAlloc(sizeof(uint16_t) * (SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6);
-	axes = (SurfVertex *)linearAlloc(sizeof(SurfVertex) * MAX_AXIS_VERTS);
-	ready = vbo && ibo && axes;
-	dbg_log("r3d_init: dvlb=%p uproj=%d umv=%d vbo=%p(pa %08lx) ibo=%p(pa %08lx) axes=%p(pa %08lx) ready=%d",
-	        (void *)dvlb, u_proj, u_mv, (void *)vbo, (unsigned long)osConvertVirtToPhys(vbo),
-	        (void *)ibo, (unsigned long)osConvertVirtToPhys(ibo), (void *)axes,
-	        (unsigned long)osConvertVirtToPhys(axes), ready);
+	vbuf = (SurfVertex *)linearAlloc(sizeof(SurfVertex) * (MAX_AXIS_VERTS + MAX_MESH_VERTS));
+	axes = vbuf;
+	mesh = vbuf ? vbuf + MAX_AXIS_VERTS : NULL;
+	ready = vbuf != NULL;
+	dbg_log("r3d_init: dvlb=%p uproj=%d umv=%d vbuf=%p(pa %08lx) %u bytes ready=%d",
+	        (void *)dvlb, u_proj, u_mv, (void *)vbuf, (unsigned long)(vbuf ? osConvertVirtToPhys(vbuf) : 0),
+	        (unsigned)(sizeof(SurfVertex) * (MAX_AXIS_VERTS + MAX_MESH_VERTS)), ready);
 	return ready;
 }
 
 void r3d_exit(void)
 {
-	if (vbo) linearFree(vbo);
-	if (ibo) linearFree(ibo);
-	if (axes) linearFree(axes);
-	vbo = NULL; ibo = NULL; axes = NULL;
+	if (vbuf) linearFree(vbuf);
+	vbuf = axes = mesh = NULL;
 	if (dvlb) {
 		shaderProgramFree(&prog);
 		DVLB_Free(dvlb);
@@ -114,13 +117,14 @@ void r3d_upload(const SurfVertex *v, int nverts, const uint16_t *idx, int n, flo
 {
 	if (!ready) return;
 	dbg_log("r3d_upload: nverts=%d nidx=%d zscale=%.2f", nverts, n, (double)zscale);
-	memcpy(vbo, v, sizeof(SurfVertex) * nverts);
-	memcpy(ibo, idx, sizeof(uint16_t) * n);
-	GSPGPU_FlushDataCache(vbo, sizeof(SurfVertex) * nverts);
-	GSPGPU_FlushDataCache(ibo, sizeof(uint16_t) * n);
-	nidx = n;
+	// expande la malla indexada a una lista de triángulos
+	if (n > MAX_MESH_VERTS) n = MAX_MESH_VERTS;
+	n -= n % 3;
+	for (int i = 0; i < n; i++) mesh[i] = v[idx[i] < nverts ? idx[i] : 0];
+	nmesh = n;
+	GSPGPU_FlushDataCache(mesh, sizeof(SurfVertex) * (nmesh > 0 ? nmesh : 1));
 	if (zscale != axes_zscale) build_axes(zscale);
-	dbg_log("r3d_upload: ok (naxes=%d)", naxes);
+	dbg_log("r3d_upload: ok (nmesh=%d naxes=%d)", nmesh, naxes);
 }
 
 static void model_view(const Camera3D *c, C3D_Mtx *mv)
@@ -145,7 +149,7 @@ void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 	static int ncalls;
 	bool lg = ncalls++ < 3;   // solo las primeras llamadas
 #define DL(...) do { if (lg) dbg_log(__VA_ARGS__); } while (0)
-	DL("r3d_draw %d: inicio mesh=%d nidx=%d iod=%.3f", ncalls, have_mesh, nidx, (double)iod);
+	DL("r3d_draw %d: inicio mesh=%d nmesh=%d iod=%.3f", ncalls, have_mesh, nmesh, (double)iod);
 	if (axes_zscale != cam->zscale) build_axes(cam->zscale);
 	DL("r3d_draw: ejes listos (%d vertices)", naxes);
 	C2D_Flush();
@@ -170,19 +174,15 @@ void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mv, &mv);
 	DL("r3d_draw: uniformes ok");
 
-	// C3D_GetBufInfo() marca el estado como modificado: hay que llamarlo antes de
-	// CADA cambio, si no el segundo dibujo reutiliza el búfer del primero
+	// un solo búfer para todo el fotograma (ejes y malla)
 	C3D_BufInfo *bi = C3D_GetBufInfo();
 	BufInfo_Init(bi);
-	BufInfo_Add(bi, axes, sizeof(SurfVertex), 2, 0x10);
+	BufInfo_Add(bi, vbuf, sizeof(SurfVertex), 2, 0x10);
 	if (naxes) C3D_DrawArrays(GPU_TRIANGLES, 0, naxes);
 	DL("r3d_draw: ejes enviados");
-	if (have_mesh && nidx > 0) {
-		bi = C3D_GetBufInfo();
-		BufInfo_Init(bi);
-		BufInfo_Add(bi, vbo, sizeof(SurfVertex), 2, 0x10);
-		C3D_DrawElements(GPU_TRIANGLES, nidx, C3D_UNSIGNED_SHORT, ibo);
-		DL("r3d_draw: malla enviada");
+	if (have_mesh && nmesh > 0) {
+		C3D_DrawArrays(GPU_TRIANGLES, MAX_AXIS_VERTS, nmesh);
+		DL("r3d_draw: malla enviada (%d vertices)", nmesh);
 	}
 	// devolver el estado a citro2d; la superposición 2D se pinta encima sin
 	// prueba de profundidad (orden de pintor)
