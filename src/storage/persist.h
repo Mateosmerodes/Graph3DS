@@ -25,6 +25,7 @@ typedef struct {
 	SurfDomain dom;
 	int mesh_n;
 	bool stereo;
+	bool render_cpu;            // 3D dibujado por la CPU (malla de alambre) en vez de la GPU
 	float zscale;
 	int eq_lo, eq_hi;           // intervalo de búsqueda de raíces
 } AppConfig;

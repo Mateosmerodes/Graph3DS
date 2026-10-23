@@ -50,6 +50,7 @@ bool config_save(const AppConfig *c, const char *path)
 	fprintf(f, "surf.n=%d\n", c->mesh_n);
 	fprintf(f, "surf.zscale=%g\n", (double)c->zscale);
 	fprintf(f, "stereo=%d\n", c->stereo);
+	fprintf(f, "surf.render=%s\n", c->render_cpu ? "cpu" : "gpu");
 	fprintf(f, "eq.range=%d,%d\n", c->eq_lo, c->eq_hi);
 	bool ok = !ferror(f);
 	if (fclose(f) != 0) ok = false;
@@ -102,6 +103,7 @@ bool config_load(AppConfig *c, const char *path)
 		else if (!strcmp(k, "surf.n")) { if (iv >= SURF_MIN_N && iv <= SURF_MAX_N) c->mesh_n = iv; }
 		else if (!strcmp(k, "surf.zscale")) { float z = (float)atof(v); if (z > 0.05f && z <= 2) c->zscale = z; }
 		else if (!strcmp(k, "stereo")) c->stereo = iv != 0;
+		else if (!strcmp(k, "surf.render")) c->render_cpu = !strcmp(v, "cpu");
 		else if (!strcmp(k, "eq.range")) {
 			int a, b;
 			if (sscanf(v, "%d,%d", &a, &b) == 2 && a < b) { c->eq_lo = a; c->eq_hi = b; }

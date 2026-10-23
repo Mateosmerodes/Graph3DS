@@ -4,6 +4,7 @@
 #include <citro2d.h>
 #include <string.h>
 #include "surface_shbin.h"
+#include "platform/dbglog.h"
 
 #define MAX_AXIS_VERTS 600
 
@@ -88,6 +89,10 @@ bool r3d_init(void)
 	ibo = (uint16_t *)linearAlloc(sizeof(uint16_t) * (SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6);
 	axes = (SurfVertex *)linearAlloc(sizeof(SurfVertex) * MAX_AXIS_VERTS);
 	ready = vbo && ibo && axes;
+	dbg_log("r3d_init: dvlb=%p uproj=%d umv=%d vbo=%p(pa %08lx) ibo=%p(pa %08lx) axes=%p(pa %08lx) ready=%d",
+	        (void *)dvlb, u_proj, u_mv, (void *)vbo, (unsigned long)osConvertVirtToPhys(vbo),
+	        (void *)ibo, (unsigned long)osConvertVirtToPhys(ibo), (void *)axes,
+	        (unsigned long)osConvertVirtToPhys(axes), ready);
 	return ready;
 }
 
@@ -108,12 +113,14 @@ void r3d_exit(void)
 void r3d_upload(const SurfVertex *v, int nverts, const uint16_t *idx, int n, float zscale)
 {
 	if (!ready) return;
+	dbg_log("r3d_upload: nverts=%d nidx=%d zscale=%.2f", nverts, n, (double)zscale);
 	memcpy(vbo, v, sizeof(SurfVertex) * nverts);
 	memcpy(ibo, idx, sizeof(uint16_t) * n);
 	GSPGPU_FlushDataCache(vbo, sizeof(SurfVertex) * nverts);
 	GSPGPU_FlushDataCache(ibo, sizeof(uint16_t) * n);
 	nidx = n;
 	if (zscale != axes_zscale) build_axes(zscale);
+	dbg_log("r3d_upload: ok (naxes=%d)", naxes);
 }
 
 static void model_view(const Camera3D *c, C3D_Mtx *mv)
@@ -135,8 +142,14 @@ static void model_view(const Camera3D *c, C3D_Mtx *mv)
 void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 {
 	if (!ready) return;
+	static int ncalls;
+	bool lg = ncalls++ < 3;   // solo las primeras llamadas
+#define DL(...) do { if (lg) dbg_log(__VA_ARGS__); } while (0)
+	DL("r3d_draw %d: inicio mesh=%d nidx=%d iod=%.3f", ncalls, have_mesh, nidx, (double)iod);
 	if (axes_zscale != cam->zscale) build_axes(cam->zscale);
+	DL("r3d_draw: ejes listos (%d vertices)", naxes);
 	C2D_Flush();
+	DL("r3d_draw: C2D_Flush ok");
 	C3D_BindProgram(&prog);
 	C3D_SetAttrInfo(&attr);
 	C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
@@ -148,12 +161,14 @@ void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 	C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
 	C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
 	for (int i = 1; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
+	DL("r3d_draw: estado GPU configurado");
 
 	C3D_Mtx proj, mv;
 	Mtx_PerspStereoTilt(&proj, C3D_AngleFromDegrees(FOVY), C3D_AspectRatioTop, ZNEAR, ZFAR, iod, 2.0f, false);
 	model_view(cam, &mv);
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_proj, &proj);
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mv, &mv);
+	DL("r3d_draw: uniformes ok");
 
 	// C3D_GetBufInfo() marca el estado como modificado: hay que llamarlo antes de
 	// CADA cambio, si no el segundo dibujo reutiliza el búfer del primero
@@ -161,16 +176,38 @@ void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 	BufInfo_Init(bi);
 	BufInfo_Add(bi, axes, sizeof(SurfVertex), 2, 0x10);
 	if (naxes) C3D_DrawArrays(GPU_TRIANGLES, 0, naxes);
+	DL("r3d_draw: ejes enviados");
 	if (have_mesh && nidx > 0) {
 		bi = C3D_GetBufInfo();
 		BufInfo_Init(bi);
 		BufInfo_Add(bi, vbo, sizeof(SurfVertex), 2, 0x10);
 		C3D_DrawElements(GPU_TRIANGLES, nidx, C3D_UNSIGNED_SHORT, ibo);
+		DL("r3d_draw: malla enviada");
 	}
 	// devolver el estado a citro2d; la superposición 2D se pinta encima sin
 	// prueba de profundidad (orden de pintor)
 	C2D_Prepare();
 	C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
+	DL("r3d_draw: fin (C2D_Prepare ok)");
+#undef DL
+}
+
+int r3d_project_many(const Camera3D *cam, const SurfVertex *v, int n, float *sx, float *sy, uint8_t *vis)
+{
+	C3D_Mtx proj, mv, pm;
+	Mtx_Persp(&proj, C3D_AngleFromDegrees(FOVY), C3D_AspectRatioTop, ZNEAR, ZFAR, false);
+	model_view(cam, &mv);
+	Mtx_Multiply(&pm, &proj, &mv);
+	int nvis = 0;
+	for (int i = 0; i < n; i++) {
+		C3D_FVec c = Mtx_MultiplyFVec4(&pm, FVec4_New(v[i].x, v[i].y, v[i].z, 1.0f));
+		vis[i] = c.w > 0.01f;
+		if (!vis[i]) continue;
+		sx[i] = (c.x / c.w + 1.0f) * 200.0f;
+		sy[i] = (1.0f - c.y / c.w) * 120.0f;
+		nvis++;
+	}
+	return nvis;
 }
 
 bool r3d_project(const Camera3D *cam, float x, float y, float z, float *sx, float *sy)

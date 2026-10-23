@@ -28,7 +28,7 @@ APP_DESCRIPTION	:=	Calculadora cientifica grafica
 APP_AUTHOR	:=	Graph3DS project
 ICON		:=	assets/icon.png
 
-VERSION		:=	0.1.0
+VERSION		:=	0.1.1-diag
 
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft

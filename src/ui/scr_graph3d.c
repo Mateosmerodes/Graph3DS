@@ -4,6 +4,7 @@
 #include "platform/gfx.h"
 #include "graph3d/render3d.h"
 #include "core/format.h"
+#include "platform/dbglog.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,9 @@ static const char *const XY[] = {"x", "y"};
 static const char *const EXAMPLES[] = {"x^2+y^2", "sin(sqrt(x^2+y^2))", "x*y", "sin(x)*cos(y)", "exp(-(x^2+y^2)/8)*cos(x)"};
 static int example_i;
 static bool render_ok;
+static float proj_x[SURF_MAX_N * SURF_MAX_N], proj_y[SURF_MAX_N * SURF_MAX_N];
+static uint8_t proj_vis[SURF_MAX_N * SURF_MAX_N];
+static int draw_count;   // fotogramas 3D dibujados (para el registro de diagnóstico)
 
 void g3_render_init(void) { render_ok = r3d_init(); }
 void g3_render_exit(void) { r3d_exit(); }
@@ -27,6 +31,7 @@ void g3_invalidate(App *a)
 static void start_compute(App *a)
 {
 	Graph3DState *g = &a->g3;
+	dbg_log("g3: compilar '%s' malla=%d render=%s", a->cfg.surf_expr, a->cfg.mesh_n, a->cfg.render_cpu ? "cpu" : "gpu");
 	g->err = fx_compile(&g->prog, a->cfg.surf_expr, 2, XY, &a->cfg.s, &a->st, g->msg, sizeof g->msg);
 	g->compiled = true;
 	if (g->err) {
@@ -34,6 +39,7 @@ static void start_compute(App *a)
 		g->computing = false;
 		return;
 	}
+	dbg_log("g3: compilado err=%d ops=%d", (int)g->err, g->prog.n);
 	surf_begin(&grid, a->cfg.mesh_n);
 	g->computing = true;
 	g->t_start = now_us();
@@ -42,9 +48,12 @@ static void start_compute(App *a)
 static void finish_compute(App *a)
 {
 	Graph3DState *g = &a->g3;
+	dbg_log("g3: malla calculada, analizando");
 	surf_analyze(&grid);
+	dbg_log("g3: rango [%g, %g] indef=%d; construyendo", (double)grid.zlo, (double)grid.zhi, grid.undefined);
 	surf_build(&grid, a->cfg.zscale, verts, idx, (int)(sizeof idx / sizeof idx[0]), &g->info);
-	r3d_upload(verts, g->info.nverts, idx, g->info.nidx, a->cfg.zscale);
+	dbg_log("g3: construida nverts=%d nidx=%d", g->info.nverts, g->info.nidx);
+	if (!a->cfg.render_cpu) r3d_upload(verts, g->info.nverts, idx, g->info.nidx, a->cfg.zscale);
 	g->mesh_ready = true;
 	g->computing = false;
 	g->built_n = grid.n;
@@ -207,13 +216,53 @@ static void draw_colorbar(App *a)
 	(void)a;
 }
 
+// Render alternativo por CPU: malla de alambre proyectada y dibujada con citro2d.
+static void draw_wire(App *a, const Camera3D *cam)
+{
+	Graph3DState *g = &a->g3;
+	float zs = a->cfg.zscale;
+	// caja de referencia: suelo y ejes
+	static const float floor_pts[5][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+	float x0, y0, x1, y1;
+	for (int i = 0; i < 4; i++)
+		if (r3d_project(cam, floor_pts[i][0], floor_pts[i][1], -zs, &x0, &y0) &&
+		    r3d_project(cam, floor_pts[i + 1][0], floor_pts[i + 1][1], -zs, &x1, &y1))
+			gfx_line(x0, y0, x1, y1, 1, RGB(0x38, 0x40, 0x55));
+	if (r3d_project(cam, -1, -1, -zs, &x0, &y0)) {
+		if (r3d_project(cam, 1.15f, -1, -zs, &x1, &y1)) gfx_line(x0, y0, x1, y1, 2, RGB(0xF2, 0x66, 0x59));
+		if (r3d_project(cam, -1, 1.15f, -zs, &x1, &y1)) gfx_line(x0, y0, x1, y1, 2, RGB(0x73, 0xE6, 0x73));
+		if (r3d_project(cam, -1, -1, zs * 1.15f, &x1, &y1)) gfx_line(x0, y0, x1, y1, 2, RGB(0x66, 0xA6, 0xFF));
+	}
+	if (!g->mesh_ready || g->err) return;
+	int n = g->built_n;
+	r3d_project_many(cam, verts, n * n, proj_x, proj_y, proj_vis);
+	for (int j = 0; j < n; j++)
+		for (int i = 0; i < n; i++) {
+			int k = j * n + i;
+			float z = grid.z[k];
+			if (!proj_vis[k] || !isfinite(z) || z < grid.zlo || z > grid.zhi) continue;
+			u32 c = RGB((int)(verts[k].r * 255), (int)(verts[k].g * 255), (int)(verts[k].b * 255));
+			int nb[2] = {i + 1 < n ? k + 1 : -1, j + 1 < n ? k + n : -1};
+			for (int t = 0; t < 2; t++) {
+				int m = nb[t];
+				if (m < 0 || !proj_vis[m] || !isfinite(grid.z[m]) || grid.z[m] < grid.zlo || grid.z[m] > grid.zhi) continue;
+				if (fabsf(verts[m].z - verts[k].z) > 1.2f * zs) continue;   // salto brusco: hueco
+				gfx_line(proj_x[k], proj_y[k], proj_x[m], proj_y[m], 1, c);
+			}
+		}
+}
+
 void g3_draw_top(App *a, int eye, float iod)
 {
 	Graph3DState *g = &a->g3;
 	(void)eye;
+	bool lg = draw_count++ < 3;
+	if (lg) dbg_log("g3_draw_top %d: inicio render_ok=%d cpu=%d mesh=%d", draw_count, render_ok, a->cfg.render_cpu, g->mesh_ready);
 	Camera3D cam = {g->yaw, g->pitch, g->dist, g->panx, g->pany, a->cfg.zscale};
 	gfx_rect_grad(0, 0, TOP_W, SCR_H, RGB(0x10, 0x13, 0x1B), RGB(0x1A, 0x1F, 0x2C));
-	if (render_ok) r3d_draw(&cam, iod, g->mesh_ready && !g->err);
+	if (a->cfg.render_cpu) draw_wire(a, &cam);
+	else if (render_ok) r3d_draw(&cam, iod, g->mesh_ready && !g->err);
+	if (lg) dbg_log("g3_draw_top: superficie enviada");
 	// etiquetas de los ejes (proyectadas)
 	float sx, sy;
 	char b1[24], b2[24], lab[160];
@@ -262,6 +311,7 @@ void g3_draw_top(App *a, int eye, float iod)
 	snprintf(title, sizeof title, "Gr\xC3\xA1" "fica 3D%s   z = %s", a->cfg.stereo ? " [est\xC3\xA9reo]" : "", a->cfg.surf_expr);
 	gfx_rect(0, 0, TOP_W, 18, COL_PANEL);
 	draw_status_bar(a, title);
+	if (lg) dbg_log("g3_draw_top: fin");
 }
 
 void g3_draw_bottom(App *a)

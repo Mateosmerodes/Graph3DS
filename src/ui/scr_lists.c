@@ -101,11 +101,12 @@ static const char *const HELP_TEXT[] = {
 
 // ------------------------------------------------------------------ ajustes
 
-#define SET_N 11
+#define SET_N 12
+#define SET_CLEAR 10   // primera entrada que pide confirmación (A dos veces)
 static const char *const SET_NAMES[SET_N] = {
 	"Unidad angular", "N\xC3\xBAmeros complejos", "Formato complejo", "Resultado preferido",
 	"Cifras significativas", "Tolerancia num\xC3\xA9rica", "Iteraciones m\xC3\xA1ximas", "Malla 3D",
-	"Estereoscop\xC3\xAD" "a 3D", "Borrar variables y funciones", "Restablecer ajustes",
+	"Estereoscop\xC3\xAD" "a 3D", "Dibujo 3D", "Borrar variables y funciones", "Restablecer ajustes",
 };
 static const char *const SET_HELP[SET_N] = {
 	"Radianes o grados para sin, cos, tan y sus inversas.",
@@ -117,6 +118,7 @@ static const char *const SET_HELP[SET_N] = {
 	"L\xC3\xADmite de iteraciones de los m\xC3\xA9todos iterativos.",
 	"Puntos por lado de la superficie 3D (m\xC3\xA1s = m\xC3\xA1s detalle y m\xC3\xA1s lento).",
 	"Efecto 3D del modo gr\xC3\xA1" "fica 3D (usa el deslizador de la consola).",
+	"GPU: superficie s\xC3\xB3lida con citro3d. CPU: malla de alambre sin la GPU (alternativa segura).",
 	"Elimina todas las definiciones del usuario. Pulsa A dos veces.",
 	"Vuelve a los ajustes de f\xC3\xA1" "brica. Pulsa A dos veces.",
 };
@@ -135,6 +137,7 @@ static void set_value_text(App *a, int i, char *b, size_t n)
 	case 6: snprintf(b, n, "%d", s->max_iter); break;
 	case 7: snprintf(b, n, "%dx%d", a->cfg.mesh_n, a->cfg.mesh_n); break;
 	case 8: snprintf(b, n, "%s", a->cfg.stereo ? "S\xC3\xAD" : "No"); break;
+	case 9: snprintf(b, n, "%s", a->cfg.render_cpu ? "CPU (alambre)" : "GPU (s\xC3\xB3lido)"); break;
 	default: snprintf(b, n, "%s", a->confirm == i + 1 ? "\xC2\xBF" "Seguro? A otra vez" : "A"); break;
 	}
 }
@@ -169,7 +172,8 @@ static void set_change(App *a, int i, int dir)
 	case 6: s->max_iter += dir * 20; if (s->max_iter < 20) s->max_iter = 20; if (s->max_iter > 500) s->max_iter = 500; break;
 	case 7: a->cfg.mesh_n += dir * 8; if (a->cfg.mesh_n < SURF_MIN_N) a->cfg.mesh_n = SURF_MIN_N; if (a->cfg.mesh_n > SURF_MAX_N) a->cfg.mesh_n = SURF_MAX_N; break;
 	case 8: a->cfg.stereo = !a->cfg.stereo; break;
-	case 9:
+	case 9: a->cfg.render_cpu = !a->cfg.render_cpu; break;
+	case 10:
 		if (a->confirm == i + 1) {
 			symtab_clear(&a->st);
 			a->confirm = 0;
@@ -177,7 +181,7 @@ static void set_change(App *a, int i, int dir)
 			app_symbols_changed(a);
 		} else a->confirm = i + 1;
 		return;
-	case 10:
+	case 11:
 		if (a->confirm == i + 1) {
 			AppConfig d;
 			config_default(&d);
@@ -431,7 +435,7 @@ void ov_draw_bottom(App *a)
 		case OV_SETTINGS:
 			gfx_text(10, y + 7, TS_SMALL, COL_TEXT, AL_LEFT, SET_NAMES[i]);
 			set_value_text(a, i, b, sizeof b);
-			gfx_text(BOT_W - 10, y + 7, TS_SMALL, i >= 9 ? COL_ORANGE : COL_ACCENT, AL_RIGHT, b);
+			gfx_text(BOT_W - 10, y + 7, TS_SMALL, i >= SET_CLEAR ? COL_ORANGE : COL_ACCENT, AL_RIGHT, b);
 			break;
 		default: break;
 		}

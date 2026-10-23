@@ -3,6 +3,7 @@
 #include "platform/gfx.h"
 #include "platform/input.h"
 #include "ui/app.h"
+#include "platform/dbglog.h"
 
 // pila del hilo principal: el analizador y el evaluador son recursivos
 u32 __stacksize__ = 256 * 1024;
@@ -29,6 +30,12 @@ int main(void)
 		app.cpu_max_ms = app.cpu_max_ms * 0.995f;
 		if (ms > app.cpu_max_ms) app.cpu_max_ms = ms;
 		gfx_frame_end();
+		// diagnóstico: el fotograma se envió; si la GPU se cuelga, el siguiente no llega a empezar
+		static int frames3d;
+		if (app.mode == MODE_GRAPH3D && app.ov == OV_NONE && frames3d < 3) {
+			frames3d++;
+			dbg_log("fotograma 3D %d enviado (C3D_FrameEnd)", frames3d);
+		}
 	}
 	app_shutdown(&app);
 	gfx_exit();

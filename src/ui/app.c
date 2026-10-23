@@ -2,6 +2,7 @@
 #include "ui/theme.h"
 #include "platform/gfx.h"
 #include "core/format.h"
+#include "platform/dbglog.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -71,6 +72,13 @@ void app_init(App *a)
 	char p[96];
 	path(a, p, sizeof p, "config.ini");
 	config_load(&a->cfg, p);
+	path(a, p, sizeof p, "debug.log");
+	dbg_open(p);
+	bool n3ds = false;
+	APT_CheckNew3DS(&n3ds);
+	dbg_log("inicio: version %s, %s, linear libre %lu KB, render3d=%s, malla=%d, estereo=%d",
+	        G3_VERSION, n3ds ? "New 3DS" : "Old 3DS", (unsigned long)(linearSpaceFree() / 1024),
+	        a->cfg.render_cpu ? "cpu" : "gpu", a->cfg.mesh_n, a->cfg.stereo);
 	path(a, p, sizeof p, "defs.txt");
 	int loaded = 0, bad = defs_load(&a->st, &a->cfg.s, p, &loaded);
 	path(a, p, sizeof p, "history.txt");
@@ -93,6 +101,7 @@ void app_init(App *a)
 	g2_invalidate(a);
 	g3_invalidate(a);
 	g3_render_init();
+	dbg_log("inicio: listo");
 	if (bad) app_toast(a, "%d definiciones no se pudieron cargar", bad);
 	else if (loaded) app_toast(a, "%d definiciones cargadas", loaded);
 }
@@ -246,6 +255,7 @@ static void edit_draw_bottom(App *a)
 static void switch_mode(App *a, int dir)
 {
 	a->mode = (Mode)((a->mode + MODE_COUNT + dir) % MODE_COUNT);
+	dbg_log("modo -> %d", (int)a->mode);
 	if (a->mode == MODE_MATRIX) mat_enter(a);
 }
 
@@ -271,6 +281,7 @@ void app_update(App *a, const Input *in)
 		int t = in->tx * MODE_COUNT / BOT_W;
 		if (t >= 0 && t < MODE_COUNT && t != (int)a->mode) {
 			a->mode = (Mode)t;
+			dbg_log("modo -> %d (tactil)", t);
 			if (a->mode == MODE_MATRIX) mat_enter(a);
 		}
 		return;
