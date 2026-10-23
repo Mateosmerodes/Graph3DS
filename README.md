@@ -9,18 +9,27 @@ sobre devkitARM, libctru, citro2d y citro3d.
 - **Gráficas 2D**: hasta 6 funciones simultáneas con color y estilo, zoom, desplazamiento,
   cursor de trazado, evaluación en un punto y ajuste automático del eje Y. Corta asíntotas y
   discontinuidades.
-- **Gráficas 3D**: superficies `z = f(x,y)` con la GPU (citro3d), sombreado, escala de color
-  divergente, ejes, rotación/zoom/desplazamiento, malla de 8×8 a 64×64, cálculo progresivo y
-  3D estereoscópico opcional.
+- **Áreas**: área entre dos funciones (o bajo una curva): intersecciones, integral con
+  signo y área geométrica, sombreado y avisos de convergencia.
+- **Gráficas 3D**: hasta 4 objetos (superficies `z = f(x,y)` y curvas paramétricas) con la GPU
+  (citro3d), sombreado, malla reducida mientras se mueve la cámara, 3D estereoscópico con
+  intensidad ajustable.
+- **Simbólico acotado**: variables libres, definiciones diferidas `A := expr`, matrices
+  simbólicas hasta 6×6 (det, inversa, polinomio característico), valores y vectores propios
+  exactos cuando es posible.
+- **Vectores y complejos**: `dot`, `cross`, `unit`, `angle`, `grad`/`div`/`rot`; forma polar
+  `r∠θ`, conversiones y polinomios de grado ≤ 4 con coeficientes complejos.
 - **Ecuaciones**: solución exacta de grado 1 y 2 (incluidas raíces complejas), búsqueda numérica
   (bisección + Newton) para el resto y sistemas lineales n×n con fracciones.
 - **Cálculo**: derivadas numéricas (Ridders) con estimación de error, integrales (Gauss-Kronrod
   adaptativo), sumas/productos y **derivación simbólica limitada** (`diff(x^3,x)` → `3*x^2`).
+- **Pantalla de inicio por categorías** (estilo Casio) con ejemplos listos para calcular.
 - Interfaz propia para las dos pantallas: resultados/gráficas arriba, editor + teclado
   científico táctil abajo. Pantalla táctil y botones físicos funcionan a la vez.
 
-> Estado: primera versión entregable **completa y verificada en el emulador Azahar**.
-> **No se ha probado en hardware real** (ver [docs/PRUEBAS.md](docs/PRUEBAS.md)).
+> Estado: versión 2.0.0 verificada en el emulador Azahar (907 pruebas automáticas). En una Old
+> 3DS real solo se ha confirmado (por el usuario) el modo 3D de la 0.1.2; las novedades de la
+> 2.0 están **pendientes de probar en hardware** (ver [docs/PRUEBAS.md](docs/PRUEBAS.md)).
 
 ## Compilación
 

@@ -14,7 +14,8 @@
 #include "ui/keyboard.h"
 #include "platform/input.h"
 
-typedef enum { MODE_CALC, MODE_GRAPH2D, MODE_GRAPH3D, MODE_EQUATION, MODE_MATRIX, MODE_COUNT } Mode;
+// MODE_HOME va al final del enum (no cambia los valores anteriores) pero es la primera pestaña
+typedef enum { MODE_CALC, MODE_GRAPH2D, MODE_GRAPH3D, MODE_EQUATION, MODE_MATRIX, MODE_HOME, MODE_COUNT } Mode;
 typedef enum { OV_NONE, OV_MENU, OV_HISTORY, OV_VARS, OV_SETTINGS, OV_HELP } Overlay;
 
 struct App;
@@ -138,6 +139,12 @@ typedef struct {
 	int eig_scroll;
 } MatState;
 
+typedef struct {
+	int cat;                  // categoría con el foco (0..CAT_N-1)
+	bool in_list;             // mostrando las opciones de la categoría
+	int item, scroll;         // opción con el foco y desplazamiento de la lista
+} HomeState;
+
 typedef struct App {
 	Mode mode;
 	Overlay ov;
@@ -151,6 +158,7 @@ typedef struct App {
 	Graph3DState g3;
 	EqState eq;
 	MatState mat;
+	HomeState home;
 	// listas (historial, variables, ajustes, ayuda, menú)
 	int list_sel, list_scroll;
 	int confirm;              // confirmación pendiente (pulsar dos veces)
@@ -215,6 +223,16 @@ void mat_update(App *a, const Input *in);
 void mat_draw_top(App *a);
 void mat_draw_bottom(App *a);
 void mat_enter(App *a);
+
+void home_update(App *a, const Input *in);
+void home_draw_top(App *a);
+void home_draw_bottom(App *a);
+
+// accesos desde la pantalla de inicio
+void app_set_mode(App *a, Mode m);
+void app_open_overlay(App *a, Overlay o);
+void eq_preset(App *a, const char *text);   // ecuación escrita y resuelta
+void g2_area_open(App *a);                   // gráfica 2D con el panel de área
 
 void ov_update(App *a, const Input *in);
 void ov_draw_top(App *a);

@@ -336,3 +336,13 @@ void eq_draw_bottom(App *a)
 		}
 	draw_hints("+:celda  A:editar  B:poner 0  X:resolver  SELECT:ecuaci\xC3\xB3n \xC3\xBAnica");
 }
+
+void eq_preset(App *a, const char *text)
+{
+	EqState *e = &a->eq;
+	e->system = false;
+	g3_strlcpy(e->text, text, sizeof e->text);
+	g3_strlcpy(e->var, "x", sizeof e->var);
+	app_set_mode(a, MODE_EQUATION);
+	solve_single(a);
+}

@@ -9,13 +9,17 @@ src/
              symbols (variables/funciones de usuario), format (texto), fexpr (compilador rápido)
   parser/    parser (léxico + sintáctico), ast_print (AST -> texto)
   math/      rational (int64 con detección de desbordamiento), cplx, matrix, numeric
-             (Ridders, Gauss-Kronrod, bisección, Newton, búsqueda de raíces), equation, symdiff
+             (Ridders, Gauss-Kronrod, bisección, Newton, búsqueda de raíces), equation, symdiff,
+             poly (forma normal polinómica acotada), symval (valores simbólicos), eigen
+             (valores/vectores propios, raíces de polinomios), area (áreas entre funciones)
   graph2d/   plot2d (vista, muestreo adaptativo, discontinuidades)  [C puro]
-  graph3d/   surface (malla, rango robusto, color, triángulos) [C puro]
+  graph3d/   surface (malla, rango robusto, color, triángulos), curve (curvas paramétricas,
+             caja común de la escena) [C puro]
              render3d + surface.v.pica (citro3d)                    [3DS]
   storage/   history (búfer circular), persist (defs/config)       [C puro]
   ui/        app (estado, despacho, sesión de edición, widgets), keyboard, editor [puro],
-             scr_calc, scr_graph2d, scr_graph3d, scr_equation, scr_matrix, scr_lists (menús)
+             catalog (categorías y plantillas) [puro], scr_home (inicio), scr_calc, scr_graph2d,
+             scr_graph3d, scr_equation, scr_matrix, scr_lists (menús)
   platform/  main (bucle), gfx (citro2d), input (HID)               [3DS]
 tests/       pruebas del motor y módulos puros (gcc del host)
 tools/       make_icon.py
@@ -73,3 +77,14 @@ anidamiento) y las variables se pliegan como constantes.
   se dibujaba con el búfer de los ejes.
 - citro2d no restaura la mezcla alfa: si el render 3D la cambia, el texto sale como bloques.
 - `ed_set` dejaba un byte inicial UTF-8 suelto al truncar (detectado por las pruebas).
+
+## Graph3DS 2.0: decisiones añadidas
+
+| # | Decisión | Motivo |
+|---|---|---|
+| D18 | Escena 3D en un único búfer y `C3D_DrawArrays` por rangos (malla completa y reducida) | `C3D_DrawElements` con cambio de búfer colgaba la GPU de una Old 3DS real |
+| D19 | Curvas 3D como dos cintas cruzadas | La PICA200 no dibuja líneas; dos cintas se ven desde cualquier ángulo |
+| D20 | Presupuestos explícitos: 72 000 vértices de escena, 9 000 líneas en modo CPU, 120 000 evaluaciones por área | Ninguna escena ni cálculo puede desbordar búferes ni bloquear la consola |
+| D21 | Área = suma de ∫|f−g| por tramos entre intersecciones | Correcta aunque se escape alguna intersección; integral con signo aparte |
+| D22 | `MODE_HOME` al final del enum, primera en las pestañas | No cambia los valores de los modos existentes |
+| D23 | Catálogo de la pantalla de inicio como datos puros | Una prueba ejecuta todas las plantillas con el motor real |

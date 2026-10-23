@@ -684,3 +684,13 @@ void g2_draw_bottom(App *a)
 	draw_toolbar(a);
 	draw_hints("Circle:mover +:cursor/funci\xC3\xB3n X/Y:zoom A:editar B:on/off SEL:inicio");
 }
+
+void g2_area_open(App *a)
+{
+	Graph2DState *g = &a->g2;
+	app_set_mode(a, MODE_GRAPH2D);
+	if (!g->compiled) compile_all(a);
+	if (g->dirty) resample(a);
+	if (!slot_ok(a, g->sel)) next_enabled(a, 1);
+	if (!g->area_on) area_toggle(a);
+}

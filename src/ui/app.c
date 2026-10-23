@@ -10,11 +10,19 @@
 #include <sys/stat.h>
 
 static const char *const mode_names[MODE_COUNT] = {
-	"Calculadora", "Gr\xC3\xA1" "fica 2D", "Gr\xC3\xA1" "fica 3D", "Ecuaciones", "Matrices",
+	"Calculadora", "Gr\xC3\xA1" "fica 2D", "Gr\xC3\xA1" "fica 3D", "Ecuaciones", "Matrices", "Inicio",
 };
 static const char *const tab_names[MODE_COUNT] = {
-	"Calc", "2D", "3D", "Ecuac.", "Matriz",
+	"Calc", "2D", "3D", "Ecuac.", "Matriz", "Inicio",
 };
+// orden de las pestañas (y de L/R)
+static const Mode TAB_ORDER[MODE_COUNT] = {MODE_HOME, MODE_CALC, MODE_GRAPH2D, MODE_GRAPH3D, MODE_EQUATION, MODE_MATRIX};
+
+static int tab_of(Mode m)
+{
+	for (int i = 0; i < MODE_COUNT; i++) if (TAB_ORDER[i] == m) return i;
+	return 0;
+}
 
 const char *mode_name(Mode m) { return mode_names[m]; }
 
@@ -87,6 +95,7 @@ void app_init(App *a)
 	kb_init(&a->kb, 66, 156);
 	ed_clear(&a->calc.ed);
 	a->calc.recall = -1;
+	a->mode = MODE_HOME;      // se empieza en la pantalla de categorías
 	a->g2.sel = 0;
 	a->g2.cur_x = 0;
 	a->g2.cursor_on = true;
@@ -168,12 +177,12 @@ void draw_tabs(App *a)
 	float w = (float)BOT_W / MODE_COUNT;
 	gfx_rect(0, 0, BOT_W, 22, COL_PANEL);
 	for (int i = 0; i < MODE_COUNT; i++) {
-		bool on = (int)a->mode == i;
+		bool on = a->mode == TAB_ORDER[i];
 		if (on) {
 			gfx_rect(i * w, 0, w, 22, COL_PANEL3);
 			gfx_rect(i * w, 19, w, 3, COL_ACCENT);
 		}
-		gfx_text(i * w + w / 2, 3, TS_SMALL, on ? COL_TEXT : COL_DIM, AL_CENTER, tab_names[i]);
+		gfx_text(i * w + w / 2, 3, TS_SMALL, on ? COL_TEXT : COL_DIM, AL_CENTER, tab_names[TAB_ORDER[i]]);
 	}
 	gfx_text(2, 3, 0.32f, COL_FAINT, AL_LEFT, "L");
 	gfx_text(BOT_W - 2, 3, 0.32f, COL_FAINT, AL_RIGHT, "R");
@@ -253,11 +262,26 @@ static void edit_draw_bottom(App *a)
 
 // ------------------------------------------------------------------ bucle
 
+void app_set_mode(App *a, Mode m)
+{
+	if (a->mode == m) return;
+	a->mode = m;
+	dbg_log("modo -> %d", (int)m);
+	if (m == MODE_MATRIX) mat_enter(a);
+}
+
+void app_open_overlay(App *a, Overlay o)
+{
+	a->ov = o;
+	a->list_sel = 0;
+	a->list_scroll = 0;
+	a->confirm = 0;
+	if (o == OV_HISTORY && a->hist.count) a->list_sel = a->hist.count - 1;
+}
+
 static void switch_mode(App *a, int dir)
 {
-	a->mode = (Mode)((a->mode + MODE_COUNT + dir) % MODE_COUNT);
-	dbg_log("modo -> %d", (int)a->mode);
-	if (a->mode == MODE_MATRIX) mat_enter(a);
+	app_set_mode(a, TAB_ORDER[(tab_of(a->mode) + MODE_COUNT + dir) % MODE_COUNT]);
 }
 
 void app_update(App *a, const Input *in)
@@ -280,11 +304,7 @@ void app_update(App *a, const Input *in)
 	if (in->down & KEY_R) { switch_mode(a, 1); return; }
 	if (in->t_down && in->ty < 22) {
 		int t = in->tx * MODE_COUNT / BOT_W;
-		if (t >= 0 && t < MODE_COUNT && t != (int)a->mode) {
-			a->mode = (Mode)t;
-			dbg_log("modo -> %d (tactil)", t);
-			if (a->mode == MODE_MATRIX) mat_enter(a);
-		}
+		if (t >= 0 && t < MODE_COUNT) app_set_mode(a, TAB_ORDER[t]);
 		return;
 	}
 	switch (a->mode) {
@@ -293,6 +313,7 @@ void app_update(App *a, const Input *in)
 	case MODE_GRAPH3D: g3_update(a, in); break;
 	case MODE_EQUATION: eq_update(a, in); break;
 	case MODE_MATRIX: mat_update(a, in); break;
+	case MODE_HOME: home_update(a, in); break;
 	default: break;
 	}
 }
@@ -305,6 +326,7 @@ static void draw_top_mode(App *a, int eye, float iod)
 	case MODE_GRAPH3D: g3_draw_top(a, eye, iod); break;
 	case MODE_EQUATION: eq_draw_top(a); break;
 	case MODE_MATRIX: mat_draw_top(a); break;
+	case MODE_HOME: home_draw_top(a); break;
 	default: break;
 	}
 }
@@ -334,6 +356,7 @@ void app_draw(App *a)
 		case MODE_GRAPH3D: g3_draw_bottom(a); break;
 		case MODE_EQUATION: eq_draw_bottom(a); break;
 		case MODE_MATRIX: mat_draw_bottom(a); break;
+		case MODE_HOME: home_draw_bottom(a); break;
 		default: break;
 		}
 	}

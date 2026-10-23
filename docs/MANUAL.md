@@ -4,6 +4,19 @@ La pantalla superior muestra resultados y gráficas; la inferior (táctil) conti
 de modo, el editor de expresiones, el teclado científico y una barra con los controles de cada
 pantalla. El botón START abre el menú (historial, variables, ajustes, ayuda, guardar, salir).
 
+## Pantalla de inicio (categorías)
+
+Al arrancar se muestra la pestaña **Inicio**, con 9 categorías al estilo de las calculadoras
+Casio: Calculadora, Funciones 2D, Gráficas 3D, Matrices, Vectores, Complejos, Cálculo,
+Variables y sesión, Configuración.
+
+- **Cruceta** mueve el foco; **A** o tocar abre. Arriba se describe la categoría.
+- Las categorías con varias opciones muestran una lista (B o tocar la cabecera: volver).
+  Cada opción explica qué hace; las que llevan **Ejemplo** lo escriben en la calculadora
+  (cámbialo o pulsa EXE) o abren Ecuaciones con el ejemplo resuelto. Las de números complejos
+  activan el modo complejo.
+- Las pestañas y L/R siguen funcionando: Inicio, Calc, 2D, 3D, Ecuac., Matriz.
+
 ## Controles globales
 
 | Botón | Acción |

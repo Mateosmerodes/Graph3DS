@@ -86,3 +86,17 @@ persistencia.
 - Verificado en Azahar: 1–4 objetos, edición de curva, error en un objeto sin afectar a los
   demás, estéreo con profundidad, modo CPU y persistencia en `config.ini`.
 - **Sin verificar en Old 3DS**: tiempo de GPU con varios objetos y el efecto estéreo real.
+
+## D. Fase 7 (resultado)
+
+- **7a** `math/area.c`: intersecciones (hasta 512 internas, 32 mostradas), integral con signo y
+  área geométrica por tramos, extensión continua en puntos aislados (`sin(x)/x`), detección de
+  asíntotas y zonas no definidas (sin resultado falso), presupuesto de evaluaciones. Panel de
+  área en la gráfica 2D con límites escritos, en el cursor (A) o por tramos, y sombreado.
+- **7b** Pantalla de inicio con 9 categorías (`ui/catalog.c`, `ui/scr_home.c`): opciones con
+  explicación y ejemplos que se escriben en la calculadora o se resuelven en Ecuaciones;
+  accesos directos a Área, Ajustes, Variables, Historial y Ayuda.
+- Pruebas: `tests/test_phase7.c` (áreas conocidas, casos límite y validación de todas las
+  plantillas). Total 907/907.
+- Verificado en Azahar (ver PRUEBAS.md). **Sin verificar en Old 3DS**: tiempo de cálculo del
+  área y la navegación en la consola.

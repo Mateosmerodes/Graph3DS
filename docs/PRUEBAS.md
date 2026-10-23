@@ -5,25 +5,41 @@
 `make test` (o `build.bat test`) compila el motor y los módulos puros con el gcc del host y
 ejecuta `tests/build/g3tests`. La salida se guarda en `tests/results.txt`.
 
-Resultado de la última ejecución (21-10-2026, gcc 16.2.0 ucrt64, Windows 11):
+Resultado de la última ejecución (23-10-2026, gcc 16.2.0 ucrt64, Windows 11, versión 2.0.0):
 
 | Suite | Superadas | Fallidas |
 |---|---|---|
-| parser (precedencia, asociatividad, sentencias, errores, límites) | 32 | 0 |
-| aritmética (2+3·4=14, sqrt(9)=3, sin(π/2)=1, log(100)=2, potencias, notación científica, errores) | 81 | 0 |
-| exactos y fracciones (racionales, √, π, trigonometría exacta, desbordamiento, formato) | 55 | 0 |
-| complejos (operaciones, módulo, conjugado, ramas, polar, división por cero) | 30 | 0 |
-| matrices y vectores (det, inversas, sistemas, singulares, dimensiones, producto escalar/vectorial) | 43 | 0 |
-| ecuaciones (lineales, cuadráticas exactas y complejas, numéricas, raíces dobles, polos, no convergencia) | 49 | 0 |
-| derivadas e integrales (polinomios, puntos no derivables, integrales conocidas, singularidad integrable, simbólica) | 30 | 0 |
-| variables y funciones (ámbito, referencias circulares, nombres reservados, Ans, límites de trabajo) | 34 | 0 |
-| gráficas: evaluador compilado (misma semántica, NaN fuera del dominio, errores) | 31 | 0 |
-| gráficas 2D: muestreo de sin(x), discontinuidad de 1/x, tan, floor, sqrt, presupuesto, zoom | 19 | 0 |
-| gráficas 3D: superficies, valores no definidos, singularidades, colores | 21 | 0 |
-| persistencia: historial (límite, guardado/carga) | 12 | 0 |
-| persistencia: definiciones y configuración (ida y vuelta exacta, líneas dañadas) | 23 | 0 |
-| editor de expresiones (UTF-8, cursor, límites) | 11 | 0 |
-| **Total** | **471** | **0** |
+| parser | 32 | 0 |
+| aritmetica | 81 | 0 |
+| exactos y fracciones | 55 | 0 |
+| complejos | 30 | 0 |
+| matrices y vectores | 43 | 0 |
+| ecuaciones | 58 | 0 |
+| derivadas e integrales | 30 | 0 |
+| variables y funciones | 34 | 0 |
+| graficas: evaluador compilado | 31 | 0 |
+| graficas 2D: muestreo | 19 | 0 |
+| graficas 3D: superficies | 26 | 0 |
+| persistencia: historial | 12 | 0 |
+| persistencia: definiciones y configuracion | 24 | 0 |
+| editor de expresiones | 11 | 0 |
+| simbolico: forma normal | 24 | 0 |
+| simbolico: calculadora y matrices | 37 | 0 |
+| simbolico: persistencia de definiciones diferidas | 7 | 0 |
+| matrices: valores y vectores propios | 33 | 0 |
+| polinomios de grado 1 a 4 (coeficientes reales y complejos) | 13 | 0 |
+| matrices: eigvals y charpoly en la calculadora | 7 | 0 |
+| complejos: forma polar y conversiones | 29 | 0 |
+| vectores | 23 | 0 |
+| calculo vectorial | 22 | 0 |
+| graficas 3D: curvas parametricas | 18 | 0 |
+| graficas 3D: curvas con puntos no definidos y asintotas | 23 | 0 |
+| graficas 3D: configuracion de la escena | 17 | 0 |
+| 2D: areas entre funciones | 17 | 0 |
+| 2D: area bajo una curva (eje x) | 15 | 0 |
+| 2D: areas en casos limite | 26 | 0 |
+| inicio: catalogo de categorias | 110 | 0 |
+| **Total** | **907** | **0** |
 
 Las comparaciones numéricas usan tolerancias explícitas (`CHECK_NEAR(a, b, tol)`, relativa a
 max(1,|b|)); los resultados exactos se comparan como texto.
@@ -56,6 +72,24 @@ sistema sustituida por la libre del emulador. Entrada simulada con mensajes de v
 Limitaciones observadas solo en el emulador: la fuente sustituta de Azahar tiene espaciado
 irregular y glifos pequeños para `×`, `÷` y `√`, y carece de `≈` y `~` (por eso se usa
 "aprox."). En la consola se usa su fuente del sistema, que no se ha podido comprobar.
+
+### Graph3DS 2.0 (emulador Azahar 2126.2, 23-10-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Pantalla de inicio: 9 categorías, cruceta/A/táctil, listas con B para volver | correcto |
+| Plantilla Complejos → `torect(polar(2,pi/4))` en la calculadora, modo complejo activado | vista previa `1.414213562+1.414213562i` |
+| Plantilla "Raíces de un polinomio" → Ecuaciones `x^2+(1-i)x-i = 0` | `x1 = -1`, `x2 = i`, verificadas |
+| Cálculo → Área entre funciones: `cos(x)` y eje x en [−π/2, π/2]; "tramo >" | 2 y 2; luego integral −2, área 2 |
+| Área `cos(x)` − `x^2` en [−π/2, π/2] | integral −0.58385639 (= 2 − π³/12), área 2.773363607 (comprobada aparte) |
+| Área con `g = 1/x` cruzando x = 0 | sin resultado, motivo explicado |
+| Escena 3D con 1, 3 y 4 objetos (2 superficies + 2 curvas), leyenda, caja común | correcto |
+| Curva con error de sintaxis: el resto de objetos se sigue dibujando | correcto |
+| Modo CPU con 4 objetos (antes desbordaba citro2d) | correcto, "líneas reducidas" |
+| Migración de `surf.expr` (0.1.x) y guardado de `objN.*` en `config.ini` | correcto |
+
+Los glifos acentuados se ven tenues en las capturas del emulador (también en versiones
+anteriores); no se ha podido comprobar en la consola.
 
 ## 3. Rendimiento medido (emulador, no representativo de la consola)
 

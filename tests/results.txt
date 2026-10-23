@@ -59,4 +59,4 @@
 == inicio: catalogo de categorias
    -> 110 superadas, 0 fallidas
 
-RESUMEN: 907 superadas, 0 fallidas (170 ms)
+RESUMEN: 907 superadas, 0 fallidas (180 ms)

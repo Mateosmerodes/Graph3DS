@@ -5,7 +5,7 @@
 static const CatItem FUNC2D[] = {
 	{"Representar funciones", "Hasta 6 funciones y = f(x): cursor de trazado, zoom, ajuste del eje y y evaluaci\xC3\xB3n en un x exacto.", CAT_GO_2D, 0, false},
 	{"\xC3\x81rea entre dos funciones", "Intersecciones, integral con signo y \xC3\xA1rea geom\xC3\xA9trica entre f y g (o el eje x) en [a, b], con sombreado.", CAT_GO_AREA, 0, false},
-	{"Resolver f(x) = 0", "Ra\xC3\xADces de una ecuaci\xC3\xB3n en una variable (exactas si es polin\xC3\xB3mica de grado <= 2).", CAT_EQ_TMPL, "cos(x) = x", false},
+	{"Resolver f(x) = 0", "Ra\xC3\xAD" "ces de una ecuaci\xC3\xB3n en una variable (exactas si es polin\xC3\xB3mica de grado <= 2).", CAT_EQ_TMPL, "cos(x) = x", false},
 };
 
 static const CatItem VECTORS[] = {
@@ -26,7 +26,7 @@ static const CatItem COMPLEX[] = {
 	{"Argumento", "arg(z) en (-pi, pi] (o grados).", CAT_CALC_TMPL, "arg(-1+i)", true},
 	{"Conjugado", "conj(z).", CAT_CALC_TMPL, "conj(2-3i)", true},
 	{"Operaciones", "Suma, producto, cociente y potencias con i.", CAT_CALC_TMPL, "(1+2i)*(3-i)/(1-i)", true},
-	{"Ra\xC3\xADces de un polinomio", "Grado 1 a 4, coeficientes complejos; ra\xC3\xADces con multiplicidad y verificaci\xC3\xB3n.", CAT_EQ_TMPL, "x^2+(1-i)x-i = 0", true},
+	{"Ra\xC3\xAD" "ces de un polinomio", "Grado 1 a 4, coeficientes complejos; ra\xC3\xAD" "ces con multiplicidad y verificaci\xC3\xB3n.", CAT_EQ_TMPL, "x^2+(1-i)x-i = 0", true},
 };
 
 static const CatItem CALCULUS[] = {
@@ -53,12 +53,12 @@ static const CatItem SETUP[] = {
 };
 
 const Category CATEGORIES[CAT_N] = {
-	{"Calculadora", "1+2", "C\xC3\xA1lculo exacto (fracciones, ra\xC3\xADces, pi) y decimal, historial y variables.", CAT_GO_CALC, 0, 0},
-	{"Funciones 2D", "y=f(x)", "Gr\xC3\xA1" "ficas de funciones, \xC3\xA1reas entre funciones y ra\xC3\xADces.", CAT_NONE, FUNC2D, N(FUNC2D)},
+	{"Calculadora", "1+2", "C\xC3\xA1lculo exacto (fracciones, ra\xC3\xAD" "ces, pi) y decimal, historial y variables.", CAT_GO_CALC, 0, 0},
+	{"Funciones 2D", "y=f(x)", "Gr\xC3\xA1" "ficas de funciones, \xC3\xA1reas entre funciones y ra\xC3\xAD" "ces.", CAT_NONE, FUNC2D, N(FUNC2D)},
 	{"Gr\xC3\xA1" "ficas 3D", "3D", "Superficies z = f(x,y) y curvas param\xC3\xA9tricas, con estereoscop\xC3\xAD" "a.", CAT_GO_3D, 0, 0},
 	{"Matrices", "[A]", "Matrices A..F con celdas simb\xC3\xB3licas: operaciones, determinante, inversa, valores y vectores propios.", CAT_GO_MAT, 0, 0},
 	{"Vectores", "u\xC2\xB7v", "Producto escalar y vectorial, norma, unitario, \xC3\xA1ngulo; gradiente, divergencia y rotacional.", CAT_NONE, VECTORS, N(VECTORS)},
-	{"Complejos", "a+bi", "Forma bin\xC3\xB3mica y polar, conversiones y ra\xC3\xADces de polinomios complejos.", CAT_NONE, COMPLEX, N(COMPLEX)},
+	{"Complejos", "a+bi", "Forma bin\xC3\xB3mica y polar, conversiones y ra\xC3\xAD" "ces de polinomios complejos.", CAT_NONE, COMPLEX, N(COMPLEX)},
 	{"C\xC3\xA1lculo", "d/dx", "Derivadas, integrales, sumatorios, ecuaciones y \xC3\xA1reas.", CAT_NONE, CALCULUS, N(CALCULUS)},
 	{"Variables y sesi\xC3\xB3n", "x=", "Variables, funciones, definiciones diferidas e historial.", CAT_NONE, SESSION, N(SESSION)},
 	{"Configuraci\xC3\xB3n", "SET", "Ajustes y ayuda.", CAT_NONE, SETUP, N(SETUP)},
