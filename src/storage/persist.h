@@ -27,6 +27,7 @@ typedef struct {
 	bool stereo;
 	bool render_cpu;            // 3D dibujado por la CPU (malla de alambre) en vez de la GPU
 	bool debug_log;             // registro de diagnóstico en debug.log (clave "debug=1")
+	int quality;                // calidad 3D: 0 auto, 1 alta (siempre completa), 2 rápida (siempre reducida)
 	float zscale;
 	int eq_lo, eq_hi;           // intervalo de búsqueda de raíces
 } AppConfig;

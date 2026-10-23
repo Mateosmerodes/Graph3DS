@@ -66,6 +66,18 @@ typedef struct {
 	SurfMeshInfo info;
 	u64 t_start, compute_us;
 	int built_n;
+	// escena y calidad adaptativa
+	int range_full, range_lod;   // rangos del búfer de la GPU (-1 si no hay)
+	int lod_step;                // paso de la malla reducida (1 = sin reducción)
+	bool preview;                // mostrando la vista previa de baja resolución
+	bool over_budget;            // la malla completa superó el presupuesto de GPU
+	bool using_lod;              // último fotograma dibujado con la malla reducida
+	int moving;                  // fotogramas restantes de "cámara en movimiento"
+	float gpu_ms, gpu_full_ms;   // tiempo de GPU (media) total y con malla completa
+	float zlo, zhi;              // rango mostrado (copia para la barra de color)
+	int undefined;
+	bool range_clipped;
+	bool scene_full;             // no cupo en el búfer de la GPU
 } Graph3DState;
 
 #define SYS_MAX 4

@@ -19,7 +19,7 @@
 == graficas 2D: muestreo
    -> 19 superadas, 0 fallidas
 == graficas 3D: superficies
-   -> 21 superadas, 0 fallidas
+   -> 26 superadas, 0 fallidas
 == persistencia: historial
    -> 12 superadas, 0 fallidas
 == persistencia: definiciones y configuracion
@@ -27,4 +27,4 @@
 == editor de expresiones
    -> 11 superadas, 0 fallidas
 
-RESUMEN: 471 superadas, 0 fallidas (169 ms)
+RESUMEN: 476 superadas, 0 fallidas (170 ms)

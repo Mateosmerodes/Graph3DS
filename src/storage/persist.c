@@ -52,6 +52,7 @@ bool config_save(const AppConfig *c, const char *path)
 	fprintf(f, "stereo=%d\n", c->stereo);
 	fprintf(f, "surf.render=%s\n", c->render_cpu ? "cpu" : "gpu");
 	fprintf(f, "debug=%d\n", c->debug_log);
+	fprintf(f, "surf.quality=%d\n", c->quality);
 	fprintf(f, "eq.range=%d,%d\n", c->eq_lo, c->eq_hi);
 	bool ok = !ferror(f);
 	if (fclose(f) != 0) ok = false;
@@ -106,6 +107,7 @@ bool config_load(AppConfig *c, const char *path)
 		else if (!strcmp(k, "stereo")) c->stereo = iv != 0;
 		else if (!strcmp(k, "surf.render")) c->render_cpu = !strcmp(v, "cpu");
 		else if (!strcmp(k, "debug")) c->debug_log = iv != 0;
+		else if (!strcmp(k, "surf.quality")) { if (iv >= 0 && iv <= 2) c->quality = iv; }
 		else if (!strcmp(k, "eq.range")) {
 			int a, b;
 			if (sscanf(v, "%d,%d", &a, &b) == 2 && a < b) { c->eq_lo = a; c->eq_hi = b; }

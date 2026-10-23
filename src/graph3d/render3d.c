@@ -7,21 +7,16 @@
 #include "platform/dbglog.h"
 
 #define MAX_AXIS_VERTS 600
-#define MAX_MESH_VERTS ((SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6)
 
-// Un único búfer de vértices (memoria lineal) con los ejes al principio y la malla
-// detrás, como lista de triángulos sin índices. Se configura UNA vez por fotograma
-// y se dibuja con C3D_DrawArrays. En una Old 3DS real, la versión anterior
-// (C3D_DrawElements + cambio de búfer a mitad de fotograma) colgaba la GPU; en el
-// emulador funcionaba.
 static DVLB_s *dvlb;
 static shaderProgram_s prog;
 static int u_proj, u_mv;
 static C3D_AttrInfo attr;
-static SurfVertex *vbuf;     // [ejes | malla]
+static SurfVertex *vbuf;     // [ejes (MAX_AXIS_VERTS) | escena (R3D_SCENE_VERTS)]
 static SurfVertex *axes;     // = vbuf
-static SurfVertex *mesh;     // = vbuf + MAX_AXIS_VERTS
-static int nmesh, naxes;
+static SurfVertex *scene;    // = vbuf + MAX_AXIS_VERTS
+static int naxes, scene_used, nranges;
+static struct { int first, count; } ranges[R3D_MAX_RANGES];
 static bool ready;
 static float axes_zscale = -1;
 
@@ -80,6 +75,7 @@ static void build_axes(float zs)
 	axes_zscale = zs;
 }
 
+
 bool r3d_init(void)
 {
 	dvlb = DVLB_ParseFile((u32 *)surface_shbin, surface_shbin_size);
@@ -91,20 +87,21 @@ bool r3d_init(void)
 	AttrInfo_Init(&attr);
 	AttrInfo_AddLoader(&attr, 0, GPU_FLOAT, 3);
 	AttrInfo_AddLoader(&attr, 1, GPU_FLOAT, 3);
-	vbuf = (SurfVertex *)linearAlloc(sizeof(SurfVertex) * (MAX_AXIS_VERTS + MAX_MESH_VERTS));
+	size_t bytes = sizeof(SurfVertex) * (MAX_AXIS_VERTS + R3D_SCENE_VERTS);
+	vbuf = (SurfVertex *)linearAlloc(bytes);
 	axes = vbuf;
-	mesh = vbuf ? vbuf + MAX_AXIS_VERTS : NULL;
+	scene = vbuf ? vbuf + MAX_AXIS_VERTS : NULL;
 	ready = vbuf != NULL;
 	dbg_log("r3d_init: dvlb=%p uproj=%d umv=%d vbuf=%p(pa %08lx) %u bytes ready=%d",
 	        (void *)dvlb, u_proj, u_mv, (void *)vbuf, (unsigned long)(vbuf ? osConvertVirtToPhys(vbuf) : 0),
-	        (unsigned)(sizeof(SurfVertex) * (MAX_AXIS_VERTS + MAX_MESH_VERTS)), ready);
+	        (unsigned)bytes, ready);
 	return ready;
 }
 
 void r3d_exit(void)
 {
 	if (vbuf) linearFree(vbuf);
-	vbuf = axes = mesh = NULL;
+	vbuf = axes = scene = NULL;
 	if (dvlb) {
 		shaderProgramFree(&prog);
 		DVLB_Free(dvlb);
@@ -113,19 +110,49 @@ void r3d_exit(void)
 	ready = false;
 }
 
-void r3d_upload(const SurfVertex *v, int nverts, const uint16_t *idx, int n, float zscale)
+void r3d_scene_clear(void)
 {
-	if (!ready) return;
-	dbg_log("r3d_upload: nverts=%d nidx=%d zscale=%.2f", nverts, n, (double)zscale);
-	// expande la malla indexada a una lista de triángulos
-	if (n > MAX_MESH_VERTS) n = MAX_MESH_VERTS;
-	n -= n % 3;
-	for (int i = 0; i < n; i++) mesh[i] = v[idx[i] < nverts ? idx[i] : 0];
-	nmesh = n;
-	GSPGPU_FlushDataCache(mesh, sizeof(SurfVertex) * (nmesh > 0 ? nmesh : 1));
-	if (zscale != axes_zscale) build_axes(zscale);
-	dbg_log("r3d_upload: ok (nmesh=%d naxes=%d)", nmesh, naxes);
+	scene_used = 0;
+	nranges = 0;
 }
+
+static int new_range(int count)
+{
+	if (!ready || nranges >= R3D_MAX_RANGES || count < 0 || scene_used + count > R3D_SCENE_VERTS) return -1;
+	ranges[nranges].first = MAX_AXIS_VERTS + scene_used;
+	ranges[nranges].count = count;
+	scene_used += count;
+	return nranges++;
+}
+
+int r3d_scene_add_indexed(const SurfVertex *v, int nverts, const uint16_t *idx, int nidx)
+{
+	nidx -= nidx % 3;
+	int id = new_range(nidx);
+	if (id < 0) return -1;
+	SurfVertex *dst = vbuf + ranges[id].first;
+	for (int i = 0; i < nidx; i++) dst[i] = v[idx[i] < nverts ? idx[i] : 0];
+	return id;
+}
+
+int r3d_scene_add_tris(const SurfVertex *tris, int n)
+{
+	n -= n % 3;
+	int id = new_range(n);
+	if (id < 0) return -1;
+	memcpy(vbuf + ranges[id].first, tris, sizeof(SurfVertex) * n);
+	return id;
+}
+
+void r3d_scene_commit(void)
+{
+	if (ready && scene_used > 0) GSPGPU_FlushDataCache(scene, sizeof(SurfVertex) * scene_used);
+	dbg_log("r3d_scene_commit: %d rangos, %d vertices", nranges, scene_used);
+}
+
+int r3d_range_verts(int id) { return (id >= 0 && id < nranges) ? ranges[id].count : 0; }
+int r3d_scene_used(void) { return scene_used; }
+float r3d_gpu_ms(void) { return C3D_GetDrawingTime(); }
 
 static void model_view(const Camera3D *c, C3D_Mtx *mv)
 {
@@ -143,17 +170,15 @@ static void model_view(const Camera3D *c, C3D_Mtx *mv)
 	Mtx_Multiply(mv, mv, &m);
 }
 
-void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
+void r3d_draw(const Camera3D *cam, float iod, const int *sel, int nsel)
 {
 	if (!ready) return;
 	static int ncalls;
 	bool lg = ncalls++ < 3;   // solo las primeras llamadas
 #define DL(...) do { if (lg) dbg_log(__VA_ARGS__); } while (0)
-	DL("r3d_draw %d: inicio mesh=%d nmesh=%d iod=%.3f", ncalls, have_mesh, nmesh, (double)iod);
+	DL("r3d_draw %d: inicio rangos=%d iod=%.3f", ncalls, nsel, (double)iod);
 	if (axes_zscale != cam->zscale) build_axes(cam->zscale);
-	DL("r3d_draw: ejes listos (%d vertices)", naxes);
 	C2D_Flush();
-	DL("r3d_draw: C2D_Flush ok");
 	C3D_BindProgram(&prog);
 	C3D_SetAttrInfo(&attr);
 	C3D_DepthTest(true, GPU_GREATER, GPU_WRITE_ALL);
@@ -165,30 +190,26 @@ void r3d_draw(const Camera3D *cam, float iod, bool have_mesh)
 	C3D_TexEnvSrc(env, C3D_Both, GPU_PRIMARY_COLOR, 0, 0);
 	C3D_TexEnvFunc(env, C3D_Both, GPU_REPLACE);
 	for (int i = 1; i < 6; i++) C3D_TexEnvInit(C3D_GetTexEnv(i));
-	DL("r3d_draw: estado GPU configurado");
-
 	C3D_Mtx proj, mv;
 	Mtx_PerspStereoTilt(&proj, C3D_AngleFromDegrees(FOVY), C3D_AspectRatioTop, ZNEAR, ZFAR, iod, 2.0f, false);
 	model_view(cam, &mv);
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_proj, &proj);
 	C3D_FVUnifMtx4x4(GPU_VERTEX_SHADER, u_mv, &mv);
-	DL("r3d_draw: uniformes ok");
-
-	// un solo búfer para todo el fotograma (ejes y malla)
+	// un solo búfer para todo el fotograma
 	C3D_BufInfo *bi = C3D_GetBufInfo();
 	BufInfo_Init(bi);
 	BufInfo_Add(bi, vbuf, sizeof(SurfVertex), 2, 0x10);
 	if (naxes) C3D_DrawArrays(GPU_TRIANGLES, 0, naxes);
-	DL("r3d_draw: ejes enviados");
-	if (have_mesh && nmesh > 0) {
-		C3D_DrawArrays(GPU_TRIANGLES, MAX_AXIS_VERTS, nmesh);
-		DL("r3d_draw: malla enviada (%d vertices)", nmesh);
+	for (int i = 0; i < nsel; i++) {
+		int id = sel[i];
+		if (id < 0 || id >= nranges || ranges[id].count <= 0) continue;
+		C3D_DrawArrays(GPU_TRIANGLES, ranges[id].first, ranges[id].count);
 	}
+	DL("r3d_draw: enviado");
 	// devolver el estado a citro2d; la superposición 2D se pinta encima sin
 	// prueba de profundidad (orden de pintor)
 	C2D_Prepare();
 	C3D_DepthTest(false, GPU_ALWAYS, GPU_WRITE_COLOR);
-	DL("r3d_draw: fin (C2D_Prepare ok)");
 #undef DL
 }
 

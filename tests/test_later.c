@@ -154,6 +154,21 @@ void test_graph(void)
 	surf_build(&G, 0.6f, V, I, sizeof I / sizeof I[0], &info);
 	CHECK(info.nverts == 17 * 17 && info.nidx == 16 * 16 * 6 && info.dropped_tris == 0);
 	CHECK_NEAR(V[8 * 17 + 8].z, -0.6, 1e-6);   // mínimo abajo
+	// niveles de detalle sobre los mismos vértices
+	{
+		static uint16_t L[(SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6];
+		int dr;
+		int n1 = surf_indices(&G, V, 0.6f, 1, L, sizeof L / sizeof L[0], &dr);
+		CHECK(n1 == info.nidx && dr == 0);            // step 1 = malla completa
+		int n2 = surf_indices(&G, V, 0.6f, 2, L, sizeof L / sizeof L[0], &dr);
+		CHECK(n2 == 8 * 8 * 6 && dr == 0);
+		bool even = true;
+		for (int i = 0; i < n2; i++) if ((L[i] % 17) % 2 || (L[i] / 17) % 2) even = false;
+		CHECK(even);                                  // solo puntos de la rejilla gruesa
+		int n4 = surf_indices(&G, V, 0.6f, 4, L, sizeof L / sizeof L[0], &dr);
+		CHECK(n4 == 4 * 4 * 6);
+		CHECK(surf_indices(&G, V, 0.6f, 2, L, 30, &dr) == 30 && dr > 0);   // límite de índices
+	}
 	// valores no definidos: z = ln(x*y) no existe en dos cuadrantes
 	fx_compile(&P, "ln(x*y)", 2, xy, &TS, &TST, msg, sizeof msg);
 	surf_begin(&G, 16);

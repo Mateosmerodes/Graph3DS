@@ -99,7 +99,6 @@ void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, i
 	int n = g->n;
 	float zlo = g->zlo, zhi = g->zhi, zs = zhi - zlo;
 	memset(info, 0, sizeof *info);
-	static bool ok[SURF_MAX_N * SURF_MAX_N];
 	// posiciones
 	for (int j = 0; j < n; j++)
 		for (int i = 0; i < n; i++) {
@@ -108,7 +107,6 @@ void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, i
 			SurfVertex *p = &v[k];
 			p->x = -1.0f + 2.0f * i / (n - 1);
 			p->y = -1.0f + 2.0f * j / (n - 1);
-			ok[k] = isfinite(z) && z >= zlo && z <= zhi;
 			float zz = isfinite(z) ? z : 0.5f * (zlo + zhi);
 			if (zz < zlo) zz = zlo;
 			if (zz > zhi) zz = zhi;
@@ -130,27 +128,40 @@ void surf_build(const SurfGrid *g, float zscale, SurfVertex *v, uint16_t *idx, i
 			float sh = 0.45f + 0.55f * d;
 			v[k].r *= sh; v[k].g *= sh; v[k].b *= sh;
 		}
-	// triángulos (omite los que tocan puntos no válidos o saltan bruscamente)
-	int ni = 0;
-	float jump = 0.6f * 2.0f * zscale;   // salto vertical máximo dentro de una celda
-	for (int j = 0; j < n - 1; j++)
-		for (int i = 0; i < n - 1; i++) {
-			int a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+	info->nverts = n * n;
+	info->nidx = surf_indices(g, v, zscale, 1, idx, max_idx, &info->dropped_tris);
+}
+
+int surf_indices(const SurfGrid *g, const SurfVertex *v, float zscale, int step,
+                 uint16_t *idx, int max_idx, int *dropped)
+{
+	int n = g->n, ni = 0, drop = 0;
+	if (step < 1) step = 1;
+	// salto vertical máximo dentro de una celda (crece con el tamaño de la celda)
+	float jump = 0.6f * 2.0f * zscale * (float)step;
+	for (int j = 0; j < n - 1; j += step)
+		for (int i = 0; i < n - 1; i += step) {
+			int i1 = i + step < n ? i + step : n - 1, j1 = j + step < n ? j + step : n - 1;
+			int a = j * n + i, b = j * n + i1, c = j1 * n + i, d = j1 * n + i1;
 			int tris[2][3] = {{a, b, d}, {a, d, c}};
 			for (int t = 0; t < 2; t++) {
 				int p = tris[t][0], q = tris[t][1], r = tris[t][2];
-				bool good = ok[p] && ok[q] && ok[r];
+				bool good = true;
+				for (int s = 0; s < 3 && good; s++) {
+					float z = g->z[tris[t][s]];
+					good = isfinite(z) && z >= g->zlo && z <= g->zhi;
+				}
 				if (good) {
 					float mn = fminf(v[p].z, fminf(v[q].z, v[r].z));
 					float mx = fmaxf(v[p].z, fmaxf(v[q].z, v[r].z));
 					if (mx - mn > jump) good = false;
 				}
-				if (!good || ni + 3 > max_idx) { info->dropped_tris++; continue; }
+				if (!good || ni + 3 > max_idx) { drop++; continue; }
 				idx[ni++] = (uint16_t)p;
 				idx[ni++] = (uint16_t)q;
 				idx[ni++] = (uint16_t)r;
 			}
 		}
-	info->nverts = n * n;
-	info->nidx = ni;
+	if (dropped) *dropped = drop;
+	return ni;
 }

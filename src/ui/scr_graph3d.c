@@ -9,9 +9,19 @@
 #include <stdio.h>
 #include <string.h>
 
+#define MAX_IDX ((SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6)
+#define PREVIEW_N 12            // vista previa inmediata al cambiar la expresión
+#define LOD_TARGET 16           // puntos por lado de la malla reducida
+#define GPU_BUDGET_MS 22.0f     // presupuesto de GPU para la malla completa (~30 FPS con margen)
+#define MOVING_HOLD 12          // fotogramas con malla reducida tras mover la cámara
+
 static SurfGrid grid;
 static SurfVertex verts[SURF_MAX_N * SURF_MAX_N];
-static uint16_t idx[(SURF_MAX_N - 1) * (SURF_MAX_N - 1) * 6];
+static uint16_t idx[MAX_IDX];
+static uint16_t lidx[MAX_IDX];
+static SurfGrid pgrid;
+static SurfVertex pverts[PREVIEW_N * PREVIEW_N];
+static uint16_t pidx[(PREVIEW_N - 1) * (PREVIEW_N - 1) * 6];
 static const char *const XY[] = {"x", "y"};
 static const char *const EXAMPLES[] = {"x^2+y^2", "sin(sqrt(x^2+y^2))", "x*y", "sin(x)*cos(y)", "exp(-(x^2+y^2)/8)*cos(x)"};
 static int example_i;
@@ -40,9 +50,51 @@ static void start_compute(App *a)
 		return;
 	}
 	dbg_log("g3: compilado err=%d ops=%d", (int)g->err, g->prog.n);
+	g->t_start = now_us();
+	g->over_budget = false;
+	g->scene_full = false;
+	// vista previa inmediata de baja resolución (solo con la GPU): la interfaz
+	// muestra algo en el mismo fotograma y la malla completa se calcula después
+	if (!a->cfg.render_cpu && a->cfg.mesh_n > PREVIEW_N) {
+		SurfMeshInfo pi;
+		surf_begin(&pgrid, PREVIEW_N);
+		while (!surf_step(&pgrid, &g->prog, &a->cfg.dom, PREVIEW_N)) {}
+		surf_analyze(&pgrid);
+		surf_build(&pgrid, a->cfg.zscale, pverts, pidx, (int)(sizeof pidx / sizeof pidx[0]), &pi);
+		r3d_scene_clear();
+		g->range_full = r3d_scene_add_indexed(pverts, pi.nverts, pidx, pi.nidx);
+		g->range_lod = -1;
+		r3d_scene_commit();
+		g->zlo = pgrid.zlo;
+		g->zhi = pgrid.zhi;
+		g->mesh_ready = g->range_full >= 0;
+		g->preview = true;
+	} else g->mesh_ready = false;
 	surf_begin(&grid, a->cfg.mesh_n);
 	g->computing = true;
-	g->t_start = now_us();
+}
+
+// Malla reducida: ~LOD_TARGET puntos por lado sobre los mismos vértices
+static int lod_step_for(int n)
+{
+	int s = (n - 1) / (LOD_TARGET - 1);
+	return s < 2 ? 1 : s;
+}
+
+static void upload_scene(App *a)
+{
+	Graph3DState *g = &a->g3;
+	r3d_scene_clear();
+	g->range_full = r3d_scene_add_indexed(verts, g->info.nverts, idx, g->info.nidx);
+	g->range_lod = -1;
+	g->lod_step = lod_step_for(grid.n);
+	if (g->lod_step > 1) {
+		int nl = surf_indices(&grid, verts, a->cfg.zscale, g->lod_step, lidx, MAX_IDX, NULL);
+		g->range_lod = r3d_scene_add_indexed(verts, g->info.nverts, lidx, nl);
+	}
+	r3d_scene_commit();
+	g->scene_full = g->range_full < 0;
+	if (g->scene_full) app_toast(a, "Malla demasiado grande para la GPU: se muestra la reducida");
 }
 
 static void finish_compute(App *a)
@@ -53,7 +105,12 @@ static void finish_compute(App *a)
 	dbg_log("g3: rango [%g, %g] indef=%d; construyendo", (double)grid.zlo, (double)grid.zhi, grid.undefined);
 	surf_build(&grid, a->cfg.zscale, verts, idx, (int)(sizeof idx / sizeof idx[0]), &g->info);
 	dbg_log("g3: construida nverts=%d nidx=%d", g->info.nverts, g->info.nidx);
-	if (!a->cfg.render_cpu) r3d_upload(verts, g->info.nverts, idx, g->info.nidx, a->cfg.zscale);
+	if (!a->cfg.render_cpu) upload_scene(a);
+	g->zlo = grid.zlo;
+	g->zhi = grid.zhi;
+	g->undefined = grid.undefined;
+	g->range_clipped = grid.range_clipped;
+	g->preview = false;
 	g->mesh_ready = true;
 	g->computing = false;
 	g->built_n = grid.n;
@@ -150,6 +207,11 @@ void g3_update(App *a, const Input *in)
 	if (g->pany > 2) g->pany = 2;
 	if (g->pany < -2) g->pany = -2;
 	if (in->down & KEY_SELECT) reset_camera(g);
+	// cámara en movimiento: se usa la malla reducida unos fotogramas (modo auto)
+	bool cam_input = in->cx || in->cy || (in->held & (KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN | KEY_X | KEY_Y)) ||
+	                 (in->t_held && in->ty0 >= PAD_Y && (in->tdx || in->tdy));
+	if (cam_input) g->moving = MOVING_HOLD;
+	else if (g->moving > 0) g->moving--;
 	if (in->down & KEY_A) {
 		edit_begin(a, "Superficie z = f(x,y)", a->cfg.surf_expr, on_edit_expr, 0);
 		g3_strlcpy(a->edit.help, "Variables x e y. Ej.: x^2+y^2, sin(x)cos(y)", sizeof a->edit.help);
@@ -194,26 +256,26 @@ void g3_update(App *a, const Input *in)
 
 static void draw_colorbar(App *a)
 {
+	const Graph3DState *g3 = &a->g3;
 	float x = TOP_W - 22, y0 = 40, h = 150;
 	for (int i = 0; i < 30; i++) {
 		float t0 = 1.0f - i / 30.0f;
-		float z = grid.zlo + t0 * (grid.zhi - grid.zlo);
+		float z = g3->zlo + t0 * (g3->zhi - g3->zlo);
 		float r, g, b;
-		surf_color(z, grid.zlo, grid.zhi, &r, &g, &b);
+		surf_color(z, g3->zlo, g3->zhi, &r, &g, &b);
 		gfx_rect(x, y0 + i * h / 30, 10, h / 30 + 1, RGB((int)(r * 255), (int)(g * 255), (int)(b * 255)));
 	}
 	gfx_frame(x - 1, y0 - 1, 12, h + 2, 1, COL_LINE);
 	char s[24];
-	fmt_double(grid.zhi, 4, s, sizeof s);
+	fmt_double(g3->zhi, 4, s, sizeof s);
 	gfx_text(x + 11, y0 - 14, 0.34f, COL_DIM, AL_RIGHT, s);
-	fmt_double(grid.zlo, 4, s, sizeof s);
+	fmt_double(g3->zlo, 4, s, sizeof s);
 	gfx_text(x + 11, y0 + h + 2, 0.34f, COL_DIM, AL_RIGHT, s);
-	if (grid.zlo < 0 && grid.zhi > 0) {
-		float yz = y0 + h * (grid.zhi / (grid.zhi - grid.zlo));
+	if (g3->zlo < 0 && g3->zhi > 0) {
+		float yz = y0 + h * (g3->zhi / (g3->zhi - g3->zlo));
 		gfx_rect(x - 4, yz, 16, 1, COL_TEXT);
 		gfx_text(x - 6, yz - 6, 0.32f, COL_DIM, AL_RIGHT, "0");
 	}
-	(void)a;
 }
 
 // Render alternativo por CPU: malla de alambre proyectada y dibujada con citro2d.
@@ -261,7 +323,26 @@ void g3_draw_top(App *a, int eye, float iod)
 	Camera3D cam = {g->yaw, g->pitch, g->dist, g->panx, g->pany, a->cfg.zscale};
 	gfx_rect_grad(0, 0, TOP_W, SCR_H, RGB(0x10, 0x13, 0x1B), RGB(0x1A, 0x1F, 0x2C));
 	if (a->cfg.render_cpu) draw_wire(a, &cam);
-	else if (render_ok) r3d_draw(&cam, iod, g->mesh_ready && !g->err);
+	else if (render_ok) {
+		// elección del nivel de detalle
+		bool lod_ok = g->range_lod >= 0;
+		bool use_lod = lod_ok && (a->cfg.quality == 2 || g->scene_full ||
+		                          (a->cfg.quality == 0 && (g->moving > 0 || g->over_budget)));
+		int r = use_lod ? g->range_lod : g->range_full;
+		r3d_draw(&cam, iod, &r, (g->mesh_ready && !g->err && r >= 0) ? 1 : 0);
+		g->using_lod = use_lod;
+		// tiempo de GPU del fotograma anterior (citro3d), media móvil
+		if (eye == 0) {
+			float ms = r3d_gpu_ms();
+			g->gpu_ms = g->gpu_ms * 0.9f + ms * 0.1f;
+			if (!use_lod && g->mesh_ready && !g->preview) {
+				g->gpu_full_ms = g->gpu_full_ms * 0.9f + ms * 0.1f;
+				// histéresis: una vez superado el presupuesto se queda en la reducida
+				// hasta que cambie la malla o la calidad
+				if (g->gpu_full_ms > GPU_BUDGET_MS && a->cfg.quality == 0) g->over_budget = true;
+			}
+		}
+	}
 	if (lg) dbg_log("g3_draw_top: superficie enviada");
 	// etiquetas de los ejes (proyectadas)
 	float sx, sy;
@@ -285,26 +366,37 @@ void g3_draw_top(App *a, int eye, float iod)
 		snprintf(lab, sizeof lab, "Error: %s", g->msg);
 		gfx_rect(0, y - 2, TOP_W, 17, RGBA(0x40, 0x10, 0x18, 0xE0));
 		gfx_text_fit(6, y - 1, TS_SMALL, COL_ERROR, AL_LEFT, TOP_W - 12, lab);
+	} else if (g->mesh_ready && g->preview) {
+		gfx_text(6, y, 0.36f, COL_DIM, AL_LEFT, "Vista previa 12x12 (calculando la malla completa)");
 	} else if (g->mesh_ready) {
 		char st[160];
 		int tot = (g->built_n - 1) * (g->built_n - 1) * 2;
-		snprintf(st, sizeof st, "Malla %dx%d  %d tri\xC3\xA1ngulos  %.0f ms", g->built_n, g->built_n, g->info.nidx / 3,
-		         g->compute_us / 1000.0);
-		gfx_text(6, y, 0.36f, COL_DIM, AL_LEFT, st);
+		// métricas: malla dibujada, nivel de detalle, tiempo de cálculo y de GPU
+		int drawn = r3d_range_verts(g->using_lod ? g->range_lod : g->range_full) / 3;
+		const char *lvl = !g->using_lod ? "completa" : (g->moving > 0 ? "reducida (movimiento)" :
+		                  g->over_budget ? "reducida (presupuesto GPU)" : "reducida");
+		if (a->cfg.render_cpu) {
+			snprintf(st, sizeof st, "Malla %dx%d (CPU, alambre)  c\xC3\xA1lculo %.0f ms", g->built_n, g->built_n,
+			         g->compute_us / 1000.0);
+		} else {
+			snprintf(st, sizeof st, "Malla %dx%d %s  %d tri  c\xC3\xA1lculo %.0f ms  GPU %.1f ms", g->built_n, g->built_n,
+			         lvl, drawn, g->compute_us / 1000.0, (double)g->gpu_ms);
+		}
+		gfx_text(6, y, 0.34f, COL_DIM, AL_LEFT, st);
 		st[0] = 0;
-		if (grid.undefined) snprintf(st + strlen(st), sizeof st - strlen(st), "%d pts no definidos  ", grid.undefined);
-		if (grid.range_clipped) snprintf(st + strlen(st), sizeof st - strlen(st), "valores extremos recortados  ");
+		if (g->undefined) snprintf(st + strlen(st), sizeof st - strlen(st), "%d pts no definidos  ", g->undefined);
+		if (g->range_clipped) snprintf(st + strlen(st), sizeof st - strlen(st), "valores extremos recortados  ");
 		if (g->info.dropped_tris && g->info.dropped_tris < tot) snprintf(st + strlen(st), sizeof st - strlen(st), "%d huecos/saltos", g->info.dropped_tris);
 		if (g->info.dropped_tris >= tot) snprintf(st, sizeof st, "La superficie no est\xC3\xA1 definida en el dominio");
 		if (st[0]) gfx_text(6, y - 13, 0.36f, COL_WARN, AL_LEFT, st);
 	}
 	if (g->computing) {
+		// barra de progreso discreta: no tapa la vista previa
 		float p = (float)grid.rows_done / grid.n;
-		gfx_round_rect(100, 100, 200, 40, 6, RGBA(0x0B, 0x0E, 0x14, 0xE8));
-		snprintf(lab, sizeof lab, "Calculando malla... %d%%  (B: cancelar)", (int)(p * 100));
-		gfx_text(200, 104, TS_SMALL, COL_TEXT, AL_CENTER, lab);
-		gfx_rect(110, 124, 180, 8, COL_PANEL2);
-		gfx_rect(110, 124, 180 * p, 8, COL_ACCENT);
+		gfx_round_rect(8, 22, 230, 18, 4, RGBA(0x0B, 0x0E, 0x14, 0xE0));
+		snprintf(lab, sizeof lab, "Calculando %dx%d... %d%%  (B: cancelar)", grid.n, grid.n, (int)(p * 100));
+		gfx_text(14, 23, 0.36f, COL_TEXT, AL_LEFT, lab);
+		gfx_rect(8, 38, 230 * p, 2, COL_ACCENT);
 	}
 	if (!render_ok) gfx_text(200, 120, TS_NORMAL, COL_ERROR, AL_CENTER, "No se pudo iniciar el render 3D");
 	char title[320];

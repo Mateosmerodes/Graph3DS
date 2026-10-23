@@ -101,12 +101,12 @@ static const char *const HELP_TEXT[] = {
 
 // ------------------------------------------------------------------ ajustes
 
-#define SET_N 12
-#define SET_CLEAR 10   // primera entrada que pide confirmación (A dos veces)
+#define SET_N 13
+#define SET_CLEAR 11   // primera entrada que pide confirmación (A dos veces)
 static const char *const SET_NAMES[SET_N] = {
 	"Unidad angular", "N\xC3\xBAmeros complejos", "Formato complejo", "Resultado preferido",
 	"Cifras significativas", "Tolerancia num\xC3\xA9rica", "Iteraciones m\xC3\xA1ximas", "Malla 3D",
-	"Estereoscop\xC3\xAD" "a 3D", "Dibujo 3D", "Borrar variables y funciones", "Restablecer ajustes",
+	"Estereoscop\xC3\xAD" "a 3D", "Dibujo 3D", "Calidad 3D", "Borrar variables y funciones", "Restablecer ajustes",
 };
 static const char *const SET_HELP[SET_N] = {
 	"Radianes o grados para sin, cos, tan y sus inversas.",
@@ -119,6 +119,7 @@ static const char *const SET_HELP[SET_N] = {
 	"Puntos por lado de la superficie 3D (m\xC3\xA1s = m\xC3\xA1s detalle y m\xC3\xA1s lento).",
 	"Efecto 3D del modo gr\xC3\xA1" "fica 3D (usa el deslizador de la consola).",
 	"GPU: superficie s\xC3\xB3lida con citro3d. CPU: malla de alambre sin la GPU (alternativa segura).",
+	"Auto: malla reducida al mover la c\xC3\xA1mara o si la GPU no llega. Alta: siempre completa. R\xC3\xA1pida: siempre reducida.",
 	"Elimina todas las definiciones del usuario. Pulsa A dos veces.",
 	"Vuelve a los ajustes de f\xC3\xA1" "brica. Pulsa A dos veces.",
 };
@@ -138,6 +139,7 @@ static void set_value_text(App *a, int i, char *b, size_t n)
 	case 7: snprintf(b, n, "%dx%d", a->cfg.mesh_n, a->cfg.mesh_n); break;
 	case 8: snprintf(b, n, "%s", a->cfg.stereo ? "S\xC3\xAD" : "No"); break;
 	case 9: snprintf(b, n, "%s", a->cfg.render_cpu ? "CPU (alambre)" : "GPU (s\xC3\xB3lido)"); break;
+	case 10: snprintf(b, n, "%s", a->cfg.quality == 1 ? "Alta" : a->cfg.quality == 2 ? "R\xC3\xA1pida" : "Auto"); break;
 	default: snprintf(b, n, "%s", a->confirm == i + 1 ? "\xC2\xBF" "Seguro? A otra vez" : "A"); break;
 	}
 }
@@ -173,7 +175,8 @@ static void set_change(App *a, int i, int dir)
 	case 7: a->cfg.mesh_n += dir * 8; if (a->cfg.mesh_n < SURF_MIN_N) a->cfg.mesh_n = SURF_MIN_N; if (a->cfg.mesh_n > SURF_MAX_N) a->cfg.mesh_n = SURF_MAX_N; break;
 	case 8: a->cfg.stereo = !a->cfg.stereo; break;
 	case 9: a->cfg.render_cpu = !a->cfg.render_cpu; break;
-	case 10:
+	case 10: a->cfg.quality = (a->cfg.quality + (dir < 0 ? 2 : 1)) % 3; break;
+	case 11:
 		if (a->confirm == i + 1) {
 			symtab_clear(&a->st);
 			a->confirm = 0;
@@ -181,7 +184,7 @@ static void set_change(App *a, int i, int dir)
 			app_symbols_changed(a);
 		} else a->confirm = i + 1;
 		return;
-	case 11:
+	case 12:
 		if (a->confirm == i + 1) {
 			AppConfig d;
 			config_default(&d);
@@ -189,6 +192,8 @@ static void set_change(App *a, int i, int dir)
 			a->cfg.prefer_exact = d.prefer_exact;
 			a->cfg.mesh_n = d.mesh_n;
 			a->cfg.stereo = d.stereo;
+			a->cfg.render_cpu = d.render_cpu;
+			a->cfg.quality = d.quality;
 			a->confirm = 0;
 			app_toast(a, "Ajustes restablecidos");
 		} else a->confirm = i + 1;
