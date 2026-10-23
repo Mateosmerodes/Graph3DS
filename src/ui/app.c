@@ -73,7 +73,7 @@ void app_init(App *a)
 	path(a, p, sizeof p, "config.ini");
 	config_load(&a->cfg, p);
 	path(a, p, sizeof p, "debug.log");
-	dbg_open(p);
+	if (a->cfg.debug_log) dbg_open(p);   // solo si config.ini contiene "debug=1"
 	bool n3ds = false;
 	APT_CheckNew3DS(&n3ds);
 	dbg_log("inicio: version %s, %s, linear libre %lu KB, render3d=%s, malla=%d, estereo=%d",
