@@ -91,6 +91,19 @@ irregular y glifos pequeños para `×`, `÷` y `√`, y carece de `≈` y `~` (p
 Los glifos acentuados se ven tenues en las capturas del emulador (también en versiones
 anteriores); no se ha podido comprobar en la consola.
 
+### Graph3DS 2.1 — identidad visual (emulador Azahar 2126.2, 06-12-2026)
+
+| Comprobación | Resultado |
+|---|---|
+| Pantalla de arranque: logotipo (textura) arriba, línea de óxido, nombre y versión abajo | correcto (capturada con una compilación temporal que la mantiene fija; revertida) |
+| Arranque normal: tras el logotipo se llega a Inicio | correcto |
+| Inicio, Calculadora (teclado y foco), 2D, 3D, Ecuaciones, Matrices y Menú con la paleta nueva | correcto, sin colores antiguos |
+| Símbolo vectorial en la barra superior y en el menú | correcto |
+| Pruebas automáticas | 907 superadas, 0 fallidas |
+
+No comprobado: la animación (fundidos y línea) solo se ha visto en capturas sueltas; el salto con
+un botón no se ha capturado.
+
 ## 3. Rendimiento medido (emulador, no representativo de la consola)
 
 Condiciones: Azahar 2126.2, CPU del PC, velocidad emulada 100 %.
@@ -135,5 +148,7 @@ consola (el menú START y las pantallas 2D/3D muestran los tiempos medidos).
 | 16 | Botón HOME y suspensión (cerrar la tapa) durante el modo 3D | al volver la aplicación continúa |
 | 17 | Menú START: CPU por fotograma en cada modo | anotar media y máximo (Old/New 3DS) |
 | 18 | Salir desde el menú | vuelve al Homebrew Launcher; los archivos de `sdmc:/3ds/Graph3DS/` existen |
+| 19 | (2.1) Arranque | logotipo nítido, fundido suave, sin parpadeo; un botón lo salta |
+| 20 | (2.1) Colores en la pantalla real | óxido reconocible (no marrón ni rosa); textos grises legibles; error distinto del acento |
 
 Registra los resultados (modelo de consola, versión del sistema, observaciones) en este archivo.

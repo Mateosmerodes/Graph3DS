@@ -304,7 +304,7 @@ void eq_draw_bottom(App *a)
 		gfx_rect(112, S_ROW2, BOT_W - 112, 28, COL_PANEL);
 		snprintf(t, sizeof t, "B\xC3\xBAsqueda num\xC3\xA9rica en [%d, %d]", a->cfg.eq_lo, a->cfg.eq_hi);
 		gfx_text_fit(118, S_ROW2 + 6, TS_SMALL, COL_TEXT, AL_LEFT, BOT_W - 124, t);
-		draw_button(2, S_BTN, 104, 32, "Resolver", KEY_EXE_BG, RGB(0x0B, 0x1A, 0x24), false);
+		draw_button(2, S_BTN, 104, 32, "Resolver", KEY_EXE_BG, COL_ON_ACCENT, false);
 		draw_button(108, S_BTN, 104, 32, "Sistema lineal", KEY_CTL_BG, COL_TEXT, false);
 		draw_button(214, S_BTN, 104, 32, "Ejemplo", KEY_FN_BG, COL_TEXT, false);
 		float y = 132;
@@ -321,11 +321,11 @@ void eq_draw_bottom(App *a)
 	snprintf(t, sizeof t, "%dx%d", n, n);
 	gfx_text(56, S_ROW1 + 7, TS_NORMAL, COL_TEXT, AL_CENTER, t);
 	draw_button(76, S_ROW1, 34, 30, "+", KEY_CTL_BG, COL_TEXT, false);
-	draw_button(116, S_ROW1, 96, 30, "Resolver", KEY_EXE_BG, RGB(0x0B, 0x1A, 0x24), false);
+	draw_button(116, S_ROW1, 96, 30, "Resolver", KEY_EXE_BG, COL_ON_ACCENT, false);
 	draw_button(216, S_ROW1, 102, 30, "Ecuaci\xC3\xB3n \xC3\xBAnica", KEY_CTL_BG, COL_TEXT, false);
 	float cw = cell_w(n);
 	for (int c = 0; c <= n; c++)
-		gfx_text(4 + c * cw + cw / 2, GRID_Y, 0.38f, c < n ? COL_ACCENT : COL_ORANGE, AL_CENTER, c < n ? SYS_VARS[c] : "=");
+		gfx_text(4 + c * cw + cw / 2, GRID_Y, 0.38f, c < n ? COL_ACCENT : COL_ACCENT2, AL_CENTER, c < n ? SYS_VARS[c] : "=");
 	for (int r = 0; r < n; r++)
 		for (int c = 0; c <= n; c++) {
 			float x = 4 + c * cw, y = GRID_Y + 14 + r * CELL_H;

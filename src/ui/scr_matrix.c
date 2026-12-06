@@ -452,7 +452,7 @@ void mat_draw_bottom(App *a)
 	for (int i = 0; i < MAT_NAMES; i++) {
 		char nm[2] = {name_of(i), 0};
 		bool cur = s->cur == i;
-		draw_button(2 + i * 36, SEL_Y, 34, 24, nm, cur ? KEY_EXE_BG : KEY_CTL_BG, cur ? RGB(0x0B, 0x1A, 0x24) : COL_TEXT, false);
+		draw_button(2 + i * 36, SEL_Y, 34, 24, nm, cur ? KEY_EXE_BG : KEY_CTL_BG, cur ? COL_ON_ACCENT : COL_TEXT, false);
 	}
 	char t[40];
 	snprintf(t, sizeof t, "Y = %c (cambiar)", name_of(s->other));
@@ -487,7 +487,7 @@ void mat_draw_bottom(App *a)
 		char lab[24];
 		op_source(OPS[k].label, name_of(s->cur), name_of(s->other), lab, sizeof lab);
 		draw_button(2 + (k % OPS_COLS) * bw, OPS_Y + (k / OPS_COLS) * 30, bw - 2, 28, lab,
-		            k < 6 ? KEY_FN_BG : (k == 6 ? KEY_EXE_BG : KEY_OP_BG), k == 6 ? RGB(0x0B, 0x1A, 0x24) : COL_TEXT, false);
+		            k < 6 ? KEY_FN_BG : (k == 6 ? KEY_EXE_BG : KEY_OP_BG), k == 6 ? COL_ON_ACCENT : COL_TEXT, false);
 	}
 	draw_hints("+:celda A:editar B:0 X:det SEL:inv Y:matriz L/R:modo");
 }

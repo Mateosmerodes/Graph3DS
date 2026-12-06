@@ -130,14 +130,15 @@ void kb_draw(const Keyboard *k)
 			u32 bg = style_bg(d->style);
 			bool fl = k->flash > 0 && k->flash_i == r * KB_COLS + c;
 			if (fl) bg = COL_ACCENT;
-			gfx_round_rect(x, y, w, h, 4, bg);
-			if (k->show_focus && k->fx == c && k->fy == r) gfx_frame(x, y, w, h, 2, KEY_FOCUS);
+			gfx_cut_rect(x, y, w, h, CUT_S, bg);
+			if (d->style == KS_EXE && !fl) gfx_rect(x, y, w, 1, COL_RUST_HI);   // canto de la chapa
+			if (k->show_focus && k->fx == c && k->fy == r) gfx_cut_frame(x, y, w, h, CUT_S, 2, KEY_FOCUS);
 			const char *lab = d->act == KA_PAGE ? page_names[(k->page + 1) % KB_PAGES] : d->label;
 			float sz = strlen(lab) > 5 ? TS_SMALL : (strlen(lab) > 3 ? 0.46f : TS_NORMAL);
 			// símbolos de un solo carácter (×, ÷, √, π, °): más grandes para leerse bien
 			if ((unsigned char)lab[0] >= 0x80 && strlen(lab) <= 3) sz = 0.72f;
 			if (strlen(lab) == 1 && strchr("+-^.,()=E", lab[0])) sz = 0.62f;
-			u32 tc = d->style == KS_EXE || fl ? RGB(0x0B, 0x1A, 0x24) : COL_TEXT;
+			u32 tc = fl ? COL_BG : (d->style == KS_EXE ? COL_ON_ACCENT : COL_TEXT);
 			if (d->act == KA_PAGE) {
 				gfx_text(x + w / 2, y + 1, 0.32f, COL_DIM, AL_CENTER, "P\xC3\xA1gina");
 				gfx_text(x + w / 2, y + h / 2 - 3, 0.44f, COL_ACCENT, AL_CENTER, lab);

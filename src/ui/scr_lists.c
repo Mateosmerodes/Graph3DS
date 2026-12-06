@@ -425,7 +425,7 @@ void ov_draw_bottom(App *a)
 		if (sel) gfx_rect(0, y, 3, ROW_H - 2, COL_ACCENT);
 		switch (a->ov) {
 		case OV_MENU:
-			gfx_text(12, y + 6, TS_NORMAL, i == MENU_N - 1 ? COL_ORANGE : COL_TEXT, AL_LEFT, MENU[i]);
+			gfx_text(12, y + 6, TS_NORMAL, i == MENU_N - 1 ? COL_ACCENT2 : COL_TEXT, AL_LEFT, MENU[i]);
 			break;
 		case OV_HISTORY: {
 			const HistEntry *e = hist_get(&a->hist, i);
@@ -436,12 +436,12 @@ void ov_draw_bottom(App *a)
 		}
 		case OV_VARS:
 			var_line(a, refs[i], b, sizeof b, true);
-			gfx_text_fit(10, y + 7, TS_SMALL, refs[i].func ? COL_ORANGE : COL_TEXT, AL_LEFT, BOT_W - 20, b);
+			gfx_text_fit(10, y + 7, TS_SMALL, refs[i].func ? COL_ACCENT2 : COL_TEXT, AL_LEFT, BOT_W - 20, b);
 			break;
 		case OV_SETTINGS:
 			gfx_text(10, y + 7, TS_SMALL, COL_TEXT, AL_LEFT, SET_NAMES[i]);
 			set_value_text(a, i, b, sizeof b);
-			gfx_text(BOT_W - 10, y + 7, TS_SMALL, i >= SET_CLEAR ? COL_ORANGE : COL_ACCENT, AL_RIGHT, b);
+			gfx_text(BOT_W - 10, y + 7, TS_SMALL, i >= SET_CLEAR ? COL_ACCENT2 : COL_ACCENT, AL_RIGHT, b);
 			break;
 		default: break;
 		}
@@ -465,7 +465,8 @@ void ov_draw_top(App *a)
 	char b[400];
 	switch (a->ov) {
 	case OV_MENU:
-		gfx_text(TOP_W / 2, 50, TS_HUGE, COL_ACCENT, AL_CENTER, "Graph3DS");
+		gfx_text(TOP_W / 2, 46, TS_HUGE, COL_TEXT, AL_CENTER, "Graph3DS");
+		gfx_slant_bar(TOP_W / 2 - 30, 74, 60, 3, COL_RUST);
 		snprintf(b, sizeof b, "Calculadora cient\xC3\xAD" "fica gr\xC3\xA1" "fica  -  versi\xC3\xB3n %s", G3_VERSION);
 		gfx_text(TOP_W / 2, 84, TS_SMALL, COL_DIM, AL_CENTER, b);
 		snprintf(b, sizeof b, "Historial: %d / %d   Variables: %d   Funciones: %d", a->hist.count, HIST_MAX,
@@ -477,6 +478,7 @@ void ov_draw_top(App *a)
 		gfx_text(TOP_W / 2, 152, TS_SMALL, COL_DIM, AL_CENTER, b);
 		snprintf(b, sizeof b, "CPU por fotograma: %.2f ms (media), %.2f ms (m\xC3\xA1x.)", a->cpu_avg_ms, a->cpu_max_ms);
 		gfx_text(TOP_W / 2, 168, TS_SMALL, COL_DIM, AL_CENTER, b);
+		gfx_brand_symbol(TOP_W / 2 - gfx_brand_symbol_width(16) / 2, 186, 16, COL_DIM);
 		gfx_text(TOP_W / 2, 210, 0.36f, COL_FAINT, AL_CENTER, "Homebrew no oficial. Licencia MIT. Hecho con devkitPro/libctru/citro2d/citro3d.");
 		break;
 	case OV_HISTORY: {

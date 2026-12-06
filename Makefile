@@ -20,15 +20,15 @@ BUILD		:=	build
 SOURCES		:=	src/platform src/core src/parser src/math src/graph2d src/graph3d src/ui src/storage
 DATA		:=
 INCLUDES	:=	src
-GRAPHICS	:=
+GRAPHICS	:=	gfx
 GFXBUILD	:=	$(BUILD)
 
 APP_TITLE	:=	Graph3DS
 APP_DESCRIPTION	:=	Calculadora cientifica grafica
-APP_AUTHOR	:=	Graph3DS project
+APP_AUTHOR	:=	Esmerodes
 ICON		:=	assets/icon.png
 
-VERSION		:=	2.0.0
+VERSION		:=	2.1.0
 
 #---------------------------------------------------------------------------------
 ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft

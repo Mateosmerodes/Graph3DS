@@ -49,10 +49,10 @@ static int draw_count;   // fotogramas 3D dibujados (para el registro de diagnó
 // paleta de los objetos
 #define PAL_N 8
 static const float PAL[PAL_N][3] = {
-	{1.00f, 0.55f, 0.20f}, {0.30f, 0.80f, 1.00f}, {0.45f, 0.90f, 0.40f}, {0.95f, 0.40f, 0.85f},
+	{0.88f, 0.44f, 0.27f}, {0.30f, 0.80f, 1.00f}, {0.45f, 0.90f, 0.40f}, {0.95f, 0.40f, 0.85f},
 	{0.98f, 0.88f, 0.30f}, {0.45f, 0.55f, 1.00f}, {0.95f, 0.30f, 0.30f}, {0.92f, 0.92f, 0.92f},
 };
-static const char *const PAL_NAME[PAL_N] = {"naranja", "cian", "verde", "magenta", "amarillo", "azul", "rojo", "blanco"};
+static const char *const PAL_NAME[PAL_N] = {"\xC3\xB3" "xido", "cian", "verde", "magenta", "amarillo", "azul", "rojo", "blanco"};
 
 static u32 pal_rgb(int c, float k)
 {
@@ -567,7 +567,7 @@ static void draw_wire(App *a, const Camera3D *cam)
 	for (int i = 0; i < 4; i++)
 		if (r3d_project(cam, floor_pts[i][0], floor_pts[i][1], -zs, &x0, &y0) &&
 		    r3d_project(cam, floor_pts[i + 1][0], floor_pts[i + 1][1], -zs, &x1, &y1))
-			gfx_line(x0, y0, x1, y1, 1, RGB(0x38, 0x40, 0x55));
+			gfx_line(x0, y0, x1, y1, 1, RGB(0x3A, 0x3A, 0x38));
 	if (r3d_project(cam, -1, -1, -zs, &x0, &y0)) {
 		if (r3d_project(cam, 1.15f, -1, -zs, &x1, &y1)) gfx_line(x0, y0, x1, y1, 2, RGB(0xF2, 0x66, 0x59));
 		if (r3d_project(cam, -1, 1.15f, -zs, &x1, &y1)) gfx_line(x0, y0, x1, y1, 2, RGB(0x73, 0xE6, 0x73));
@@ -640,7 +640,7 @@ void g3_draw_top(App *a, int eye, float iod)
 	bool lg = draw_count++ < 3;
 	if (lg) dbg_log("g3_draw_top %d: inicio render_ok=%d cpu=%d mesh=%d", draw_count, render_ok, a->cfg.render_cpu, g->mesh_ready);
 	Camera3D cam = {g->yaw, g->pitch, g->dist, g->panx, g->pany, a->cfg.zscale};
-	gfx_rect_grad(0, 0, TOP_W, SCR_H, RGB(0x10, 0x13, 0x1B), RGB(0x1A, 0x1F, 0x2C));
+	gfx_rect(0, 0, TOP_W, SCR_H, COL_BG);
 	bool use_lod = false;
 	if (a->cfg.render_cpu) draw_wire(a, &cam);
 	else if (render_ok) {
@@ -738,7 +738,7 @@ void g3_draw_top(App *a, int eye, float iod)
 		// barra de progreso discreta: no tapa la vista previa
 		const SurfGrid *sg = &grid[g->comp_i];
 		float p = (g->surf_done + (float)sg->rows_done / sg->n) / (g->nsurf > 0 ? g->nsurf : 1);
-		gfx_round_rect(8, 22, 250, 18, 4, RGBA(0x0B, 0x0E, 0x14, 0xE0));
+		gfx_cut_rect(8, 22, 250, 18, 4, COL_OVERLAY);
 		snprintf(lab, sizeof lab, "Calculando %d/%d (%dx%d)... %d%%  B: cancelar", g->surf_done + 1, g->nsurf, sg->n, sg->n, (int)(p * 100));
 		gfx_text(14, 23, 0.36f, COL_TEXT, AL_LEFT, lab);
 		gfx_rect(8, 38, 250 * p, 2, COL_ACCENT);
@@ -765,7 +765,7 @@ void g3_draw_bottom(App *a)
 		const Obj3D *o = &a->cfg.obj[i];
 		float x = 2 + i * CHIP_W;
 		bool sel = g->sel == i;
-		gfx_round_rect(x, ROW1, CHIP_W - 2, 26, 4, sel ? KEY_OP_BG : COL_PANEL2);
+		gfx_cut_rect(x, ROW1, CHIP_W - 2, 26, 4, sel ? KEY_OP_BG : COL_PANEL2);
 		gfx_frame(x + 4, ROW1 + 6, 14, 14, 1, o->enabled ? pal_rgb(o->color, 1.0f) : COL_FAINT);
 		if (o->enabled) gfx_rect(x + 7, ROW1 + 9, 8, 8, pal_rgb(o->color, 1.0f));
 		char s[24];

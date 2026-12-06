@@ -4,6 +4,9 @@ La pantalla superior muestra resultados y gráficas; la inferior (táctil) conti
 de modo, el editor de expresiones, el teclado científico y una barra con los controles de cada
 pantalla. El botón START abre el menú (historial, variables, ajustes, ayuda, guardar, salir).
 
+Al arrancar aparece durante algo menos de 2 segundos el logotipo de Esmerodes; cualquier botón o
+toque lo salta.
+
 ## Pantalla de inicio (categorías)
 
 Al arrancar se muestra la pestaña **Inicio**, con 9 categorías al estilo de las calculadoras

@@ -477,7 +477,7 @@ static void draw_area_shade(App *a)
 		float y1 = PLOT_Y + (float)view_sy(v, f, PLOT_H), y2 = PLOT_Y + (float)view_sy(v, h, PLOT_H);
 		float top = fmaxf(PLOT_Y, fminf(y1, y2)), bot = fminf(SCR_H, fmaxf(y1, y2));
 		if (bot <= top) continue;
-		u32 col = f >= h ? RGBA(0x6D, 0xDC, 0x8B, 0x50) : RGBA(0xFF, 0x5F, 0x6E, 0x50);
+		u32 col = f >= h ? RGBA(0x7B, 0xD8, 0x8F, 0x50) : RGBA(0xFF, 0x4F, 0x7B, 0x50);
 		gfx_rect(c, top, 1, bot - top, col);
 	}
 }
@@ -517,7 +517,7 @@ static void draw_area_marks(App *a)
 	float w = fmaxf(gfx_text_width(TS_SMALL, l1), gfx_text_width(TS_SMALL, l2)) + 14;
 	if (w > TOP_W - 8) w = TOP_W - 8;
 	float h = l2[0] ? 32 : 17;
-	gfx_rect(4, PLOT_Y + 24, w, h, RGBA(0x0B, 0x0E, 0x14, 0xE0));
+	gfx_rect(4, PLOT_Y + 24, w, h, COL_OVERLAY);
 	gfx_rect(4, PLOT_Y + 24, 3, h, g->area_err ? COL_ERROR : COL_OK);
 	gfx_text_fit(10, PLOT_Y + 25, TS_SMALL, g->area_err ? COL_ERROR : COL_TEXT, AL_LEFT, w - 10, l1);
 	if (l2[0]) gfx_text(10, PLOT_Y + 40, TS_SMALL, COL_TEXT, AL_LEFT, l2);
@@ -557,7 +557,7 @@ void g2_draw_top(App *a)
 			snprintf(info, sizeof info, "Y%d:  x = %s   y = %s", g->sel + 1, xs, ys);
 		} else snprintf(info, sizeof info, "Y%d:  x = %s   y no definida", g->sel + 1, xs);
 		float w = gfx_text_width(TS_SMALL, info) + 12;
-		gfx_rect(4, PLOT_Y + 4, w, 17, RGBA(0x0B, 0x0E, 0x14, 0xD8));
+		gfx_rect(4, PLOT_Y + 4, w, 17, COL_OVERLAY);
 		gfx_rect(4, PLOT_Y + 4, 3, 17, sc);
 		gfx_text(10, PLOT_Y + 5, TS_SMALL, COL_TEXT, AL_LEFT, info);
 	}
@@ -573,7 +573,7 @@ void g2_draw_top(App *a)
 		else if (traces[i].truncated) snprintf(m, sizeof m, "Y%d: muestreo limitado (funci\xC3\xB3n costosa)", i + 1);
 		if (!m[0]) continue;
 		float w = gfx_text_width(0.36f, m) + 10;
-		gfx_rect(TOP_W - w - 4, ey - 1, w, 13, RGBA(0x0B, 0x0E, 0x14, 0xD8));
+		gfx_rect(TOP_W - w - 4, ey - 1, w, 13, COL_OVERLAY);
 		gfx_text(TOP_W - 9, ey - 1, 0.36f, c, AL_RIGHT, m);
 		ey -= 14;
 	}
@@ -604,13 +604,13 @@ static void draw_area_panel(App *a)
 	// f y g
 	const GraphSlot *sf = &a->cfg.slots[g->sel];
 	gfx_rect(0, AR1, hw, 26, COL_PANEL2);
-	gfx_round_rect(5, AR1 + 6, 12, 14, 3, GRAPH_COLORS[sf->color & 7]);
+	gfx_cut_rect(5, AR1 + 6, 12, 14, 3, GRAPH_COLORS[sf->color & 7]);
 	snprintf(t, sizeof t, "f = Y%d: %s", g->sel + 1, sf->expr);
 	gfx_text_fit(21, AR1 + 5, TS_SMALL, slot_ok(a, g->sel) ? COL_TEXT : COL_ERROR, AL_LEFT, hw - 24, t);
 	gfx_rect(BOT_W / 2 + 2, AR1, hw, 26, COL_PANEL2);
 	if (g->area_g >= 0) {
 		const GraphSlot *sg = &a->cfg.slots[g->area_g];
-		gfx_round_rect(BOT_W / 2 + 7, AR1 + 6, 12, 14, 3, GRAPH_COLORS[sg->color & 7]);
+		gfx_cut_rect(BOT_W / 2 + 7, AR1 + 6, 12, 14, 3, GRAPH_COLORS[sg->color & 7]);
 		snprintf(t, sizeof t, "g = Y%d: %s", g->area_g + 1, sg->expr);
 	} else snprintf(t, sizeof t, "g = 0 (eje x)");
 	gfx_text_fit(BOT_W / 2 + 23, AR1 + 5, TS_SMALL, COL_TEXT, AL_LEFT, hw - 24, t);
@@ -671,7 +671,7 @@ void g2_draw_bottom(App *a)
 		gfx_rect(0, y, BOT_W, ROW_H - 2, selr ? COL_PANEL3 : COL_PANEL);
 		if (selr) gfx_rect(0, y, 3, ROW_H - 2, COL_ACCENT);
 		u32 col = GRAPH_COLORS[s->color & 7];
-		gfx_round_rect(6, y + 5, 16, 14, 3, col);
+		gfx_cut_rect(6, y + 5, 16, 14, 3, col);
 		gfx_frame(29, y + 4, 16, 16, 1.5f, COL_DIM);
 		if (s->enabled) gfx_rect(32, y + 7, 10, 10, COL_ACCENT);
 		char lab[8];

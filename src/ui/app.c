@@ -96,6 +96,7 @@ void app_init(App *a)
 	ed_clear(&a->calc.ed);
 	a->calc.recall = -1;
 	a->mode = MODE_HOME;      // se empieza en la pantalla de categorías
+	a->splash = SPLASH_FRAMES;
 	a->g2.sel = 0;
 	a->g2.cur_x = 0;
 	a->g2.cursor_on = true;
@@ -144,8 +145,9 @@ bool touch_in(const Input *in, float x, float y, float w, float h)
 
 void draw_button(float x, float y, float w, float h, const char *label, u32 bg, u32 fg, bool focus)
 {
-	gfx_round_rect(x, y, w, h, 4, bg);
-	if (focus) gfx_frame(x, y, w, h, 2, KEY_FOCUS);
+	gfx_cut_rect(x, y, w, h, CUT_S, bg);
+	if (bg == COL_RUST) gfx_rect(x, y, w, 1, COL_RUST_HI);   // canto de la chapa
+	if (focus) gfx_cut_frame(x, y, w, h, CUT_S, 2, KEY_FOCUS);
 	float sz = gfx_text_width(TS_NORMAL, label) > w - 6 ? TS_SMALL : TS_NORMAL;
 	gfx_text_fit(x + w / 2, y + h / 2 - gfx_line_height(sz) / 2 + 1, sz, fg, AL_CENTER, w - 4, label);
 }
@@ -161,8 +163,10 @@ bool button(const Input *in, float x, float y, float w, float h, const char *lab
 
 void draw_status_bar(App *a, const char *title)
 {
-	gfx_rect_grad(0, 0, TOP_W, 18, COL_PANEL2, COL_PANEL);
-	gfx_text(6, 1, TS_SMALL, COL_ACCENT, AL_LEFT, title);
+	gfx_rect(0, 0, TOP_W, 18, COL_BG2);
+	gfx_rect(0, 18, TOP_W, 1, COL_LINE);
+	gfx_brand_symbol(7, 4, 10, COL_TEXT);
+	gfx_text(22, 1, TS_SMALL, COL_TEXT, AL_LEFT, title);
 	char ind[96];
 	const SymTable *st = &a->st;
 	bool mem = symtab_get_var(st, "M") != NULL;
@@ -175,12 +179,13 @@ void draw_status_bar(App *a, const char *title)
 void draw_tabs(App *a)
 {
 	float w = (float)BOT_W / MODE_COUNT;
-	gfx_rect(0, 0, BOT_W, 22, COL_PANEL);
+	gfx_rect(0, 0, BOT_W, 22, COL_BG2);
+	gfx_rect(0, 21, BOT_W, 1, COL_LINE);
 	for (int i = 0; i < MODE_COUNT; i++) {
 		bool on = a->mode == TAB_ORDER[i];
 		if (on) {
-			gfx_rect(i * w, 0, w, 22, COL_PANEL3);
-			gfx_rect(i * w, 19, w, 3, COL_ACCENT);
+			gfx_rect(i * w, 0, w, 21, COL_PANEL2);
+			gfx_slant_bar(i * w + 4, 19, w - 8, 3, COL_RUST);
 		}
 		gfx_text(i * w + w / 2, 3, TS_SMALL, on ? COL_TEXT : COL_DIM, AL_CENTER, tab_names[TAB_ORDER[i]]);
 	}
@@ -190,14 +195,16 @@ void draw_tabs(App *a)
 
 void draw_hints(const char *hints)
 {
-	gfx_rect(0, 222, BOT_W, 18, COL_PANEL);
-	gfx_text_fit(4, 224, 0.36f, COL_DIM, AL_LEFT, BOT_W - 8, hints);
+	gfx_rect(0, 222, BOT_W, 18, COL_BG2);
+	gfx_rect(0, 222, BOT_W, 1, COL_LINE);
+	gfx_text_fit(5, 224, 0.36f, COL_DIM, AL_LEFT, BOT_W - 10, hints);
 }
 
 void draw_editor_box(const Editor *ed, float y, float h, const char *title, bool focus)
 {
 	gfx_rect(0, y, BOT_W, h, COL_BG2);
-	gfx_rect(4, y + 3, BOT_W - 8, h - 6, focus ? COL_PANEL2 : COL_PANEL);
+	gfx_cut_rect(4, y + 3, BOT_W - 8, h - 6, CUT_M, focus ? COL_PANEL2 : COL_PANEL);
+	if (focus) gfx_rect(4, y + 3, 2, h - 6 - CUT_M, COL_RUST);
 	if (title && *title) gfx_text(8, y + 4, 0.34f, COL_DIM, AL_LEFT, title);
 	// desplazamiento horizontal para mantener visible el cursor
 	float sz = TS_NORMAL, maxw = BOT_W - 20;
@@ -246,10 +253,11 @@ static void edit_update(App *a, const Input *in)
 static void edit_draw_bottom(App *a)
 {
 	EditSession *s = &a->edit;
-	gfx_rect(0, 0, BOT_W, 22, COL_PANEL);
+	gfx_rect(0, 0, BOT_W, 22, COL_BG2);
+	gfx_rect(0, 21, BOT_W, 1, COL_LINE);
 	gfx_text_fit(6, 3, TS_SMALL, COL_ACCENT, AL_LEFT, BOT_W - 170, s->title);
 	draw_button(BOT_W - 160, 2, 76, 18, "Cancelar", KEY_DEL_BG, COL_TEXT, false);
-	draw_button(BOT_W - 80, 2, 78, 18, "Aceptar", KEY_EXE_BG, RGB(0x0B, 0x1A, 0x24), false);
+	draw_button(BOT_W - 80, 2, 78, 18, "Aceptar", KEY_EXE_BG, COL_ON_ACCENT, false);
 	char sub[128] = "";
 	if (s->scalar_hint && s->ed.len) {
 		bool err;
@@ -290,6 +298,7 @@ void app_update(App *a, const Input *in)
 	if (a->toast_t > 0) a->toast_t--;
 	if (a->save_pending && --a->save_timer <= 0) save_all(a, false);
 
+	if (a->splash > 0) { splash_update(a, in); return; }
 	if (a->ov != OV_NONE) { ov_update(a, in); return; }
 	if (in->down & KEY_START) {
 		a->ov = OV_MENU;
@@ -333,6 +342,14 @@ static void draw_top_mode(App *a, int eye, float iod)
 
 void app_draw(App *a)
 {
+	if (a->splash > 0) {
+		gfx_set_stereo(false);
+		gfx_begin_top(0, COL_BG);
+		splash_draw_top(a);
+		gfx_begin_bottom(COL_BG);
+		splash_draw_bottom(a);
+		return;
+	}
 	bool st3d = a->mode == MODE_GRAPH3D && a->cfg.stereo && a->ov == OV_NONE;
 	gfx_set_stereo(st3d);
 	float slider = st3d ? gfx_slider() : 0.0f;
@@ -363,8 +380,9 @@ void app_draw(App *a)
 	if (a->toast_t > 0) {
 		float w = gfx_text_width(TS_SMALL, a->toast) + 16;
 		if (w > BOT_W - 10) w = BOT_W - 10;
-		gfx_round_rect((BOT_W - w) / 2, 26, w, 20, 6, RGBA(0x0B, 0x0E, 0x14, 0xF0));
-		gfx_frame((BOT_W - w) / 2, 26, w, 20, 1, COL_ACCENT_D);
+		gfx_cut_rect((BOT_W - w) / 2, 26, w, 20, CUT_M, COL_OVERLAY);
+		gfx_cut_frame((BOT_W - w) / 2, 26, w, 20, CUT_M, 1, COL_LINE);
+		gfx_rect((BOT_W - w) / 2, 26, 2, 20 - CUT_M, COL_RUST);
 		gfx_text_fit(BOT_W / 2, 28, TS_SMALL, COL_TEXT, AL_CENTER, w - 10, a->toast);
 	}
 }

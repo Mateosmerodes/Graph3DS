@@ -173,6 +173,7 @@ typedef struct App {
 	u64 frame_us;             // CPU del último fotograma (sin esperar vsync)
 	float cpu_avg_ms;         // media móvil del tiempo de CPU por fotograma
 	float cpu_max_ms;         // máximo reciente
+	int splash;               // fotogramas restantes de la pantalla de arranque (0 = terminada)
 } App;
 
 // --- app.c ---
@@ -227,6 +228,12 @@ void mat_enter(App *a);
 void home_update(App *a, const Input *in);
 void home_draw_top(App *a);
 void home_draw_bottom(App *a);
+
+// pantalla de arranque con la marca (scr_splash.c)
+#define SPLASH_FRAMES 110
+void splash_update(App *a, const Input *in);
+void splash_draw_top(App *a);
+void splash_draw_bottom(App *a);
 
 // accesos desde la pantalla de inicio
 void app_set_mode(App *a, Mode m);

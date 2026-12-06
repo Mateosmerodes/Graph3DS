@@ -111,14 +111,19 @@ void home_draw_top(App *a)
 {
 	HomeState *h = &a->home;
 	const Category *k = &CATEGORIES[h->cat];
-	gfx_rect_grad(0, 0, TOP_W, SCR_H, RGB(0x12, 0x16, 0x20), RGB(0x1A, 0x20, 0x2E));
+	gfx_rect(0, 0, TOP_W, SCR_H, COL_BG);
 	draw_status_bar(a, "Graph3DS   Inicio");
-	// icono grande y nombre
-	gfx_round_rect(14, 34, 92, 64, 8, COL_PANEL2);
-	gfx_text(60, 50, TS_LARGE, COL_ACCENT, AL_CENTER, k->icon);
-	gfx_text(120, 38, TS_LARGE, COL_TEXT, AL_LEFT, k->name);
-	gfx_text_wrap(120, 68, TS_SMALL, COL_DIM, TOP_W - 132, k->desc);
-	float y = 112;
+	// etiqueta técnica (número de categoría), icono grande y nombre
+	char num[12];
+	snprintf(num, sizeof num, "%02d", h->cat + 1);
+	gfx_cut_rect(14, 32, 92, 66, CUT_L, COL_PANEL);
+	gfx_text(20, 35, 0.36f, COL_FAINT, AL_LEFT, num);
+	gfx_text(60, 52, TS_LARGE, COL_TEXT, AL_CENTER, k->icon);
+	gfx_slant_bar(14, 98, 40, 3, COL_RUST);
+	gfx_text(120, 34, 0.36f, COL_FAINT, AL_LEFT, h->in_list ? "CATEGOR\xC3\x8D" "A  /  OPCI\xC3\x93" "N" : "CATEGOR\xC3\x8D" "A");
+	gfx_text(120, 46, TS_LARGE, COL_TEXT, AL_LEFT, k->name);
+	gfx_text_wrap(120, 72, TS_SMALL, COL_DIM, TOP_W - 132, k->desc);
+	float y = 114;
 	if (h->in_list) {
 		const CatItem *it = &k->items[h->item];
 		gfx_rect(14, y, TOP_W - 28, 1, COL_LINE);
@@ -128,7 +133,8 @@ void home_draw_top(App *a)
 			char b[160];
 			snprintf(b, sizeof b, "Ejemplo:  %s", it->tmpl);
 			if (yy < y + 50) yy = y + 50;
-			gfx_round_rect(14, yy + 6, TOP_W - 28, 24, 4, COL_PANEL);
+			gfx_cut_rect(14, yy + 6, TOP_W - 28, 24, CUT_M, COL_PANEL);
+			gfx_rect(14, yy + 6, 2, 24 - CUT_M, COL_RUST);
 			gfx_text_fit(22, yy + 10, TS_NORMAL, COL_ACCENT, AL_LEFT, TOP_W - 44, b);
 			gfx_text(14, yy + 36, 0.36f, COL_FAINT, AL_LEFT,
 			         it->act == CAT_EQ_TMPL ? "Se abre Ecuaciones con el ejemplo resuelto." :
@@ -151,16 +157,19 @@ void home_draw_bottom(App *a)
 			const Category *k = &CATEGORIES[i];
 			float x = tile_x(i), y = tile_y(i);
 			bool f = i == h->cat;
-			gfx_round_rect(x, y, TILE_W, TILE_H, 6, f ? COL_PANEL3 : COL_PANEL);
-			if (f) gfx_frame(x, y, TILE_W, TILE_H, 2, COL_ACCENT);
-			gfx_text(x + TILE_W / 2, y + 7, TS_NORMAL, f ? COL_ACCENT : COL_ORANGE, AL_CENTER, k->icon);
-			gfx_text_fit(x + TILE_W / 2, y + 38, TS_SMALL, COL_TEXT, AL_CENTER, TILE_W - 6, k->name);
+			char num[12];
+			snprintf(num, sizeof num, "%02d", i + 1);
+			gfx_cut_rect(x, y, TILE_W, TILE_H, CUT_M, f ? COL_PANEL3 : COL_PANEL);
+			if (f) gfx_cut_frame(x, y, TILE_W, TILE_H, CUT_M, 2, COL_RUST);
+			gfx_text(x + 5, y + 3, 0.32f, f ? COL_ACCENT : COL_FAINT, AL_LEFT, num);
+			gfx_text(x + TILE_W / 2, y + 12, TS_NORMAL, f ? COL_ACCENT : COL_TEXT, AL_CENTER, k->icon);
+			gfx_text_fit(x + TILE_W / 2, y + 40, TS_SMALL, f ? COL_TEXT : COL_DIM, AL_CENTER, TILE_W - 6, k->name);
 		}
 		draw_hints("Cruceta: elegir   A o tocar: abrir   L/R: modos   START: men\xC3\xBA");
 		return;
 	}
 	const Category *k = &CATEGORIES[h->cat];
-	gfx_rect(0, 24, BOT_W, 22, COL_PANEL2);
+	gfx_rect(0, 24, BOT_W, 22, COL_PANEL);
 	gfx_text(8, 27, TS_SMALL, COL_ACCENT, AL_LEFT, "<");
 	gfx_text_fit(22, 27, TS_SMALL, COL_TEXT, AL_LEFT, BOT_W - 90, k->name);
 	gfx_text(BOT_W - 8, 27, TS_SMALL, COL_DIM, AL_RIGHT, "B: volver");
@@ -170,7 +179,7 @@ void home_draw_bottom(App *a)
 		float y = LIST_Y + r * ROW_H;
 		bool f = i == h->item;
 		gfx_rect(0, y, BOT_W - 14, ROW_H - 2, f ? COL_PANEL3 : COL_PANEL);
-		if (f) gfx_rect(0, y, 3, ROW_H - 2, COL_ACCENT);
+		if (f) gfx_rect(0, y, 3, ROW_H - 2, COL_RUST);
 		char n[12];
 		snprintf(n, sizeof n, "%d", i + 1);
 		gfx_text(14, y + 4, TS_SMALL, COL_FAINT, AL_CENTER, n);
@@ -181,7 +190,7 @@ void home_draw_bottom(App *a)
 		float th = LIST_VIS * ROW_H - 2;
 		gfx_rect(BOT_W - 10, LIST_Y, 6, th, COL_BG2);
 		float bh = th * LIST_VIS / k->nitems, by = LIST_Y + th * h->scroll / k->nitems;
-		gfx_rect(BOT_W - 10, by, 6, bh, COL_ACCENT_D);
+		gfx_rect(BOT_W - 10, by, 6, bh, COL_RUST);
 	}
 	draw_hints("Cruceta: elegir   A o tocar: abrir   B: volver");
 }

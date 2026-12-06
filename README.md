@@ -26,10 +26,12 @@ sobre devkitARM, libctru, citro2d y citro3d.
 - **Pantalla de inicio por categorías** (estilo Casio) con ejemplos listos para calcular.
 - Interfaz propia para las dos pantallas: resultados/gráficas arriba, editor + teclado
   científico táctil abajo. Pantalla táctil y botones físicos funcionan a la vez.
+- **Identidad visual Esmerodes** (2.1): base negro/blanco/grafito, acento **óxido** propio
+  del proyecto, esquinas cortadas en diagonal y pantalla de arranque con el logotipo.
 
-> Estado: versión 2.0.0 verificada en el emulador Azahar (907 pruebas automáticas). En una Old
+> Estado: versión 2.1.0 verificada en el emulador Azahar (907 pruebas automáticas). En una Old
 > 3DS real solo se ha confirmado (por el usuario) el modo 3D de la 0.1.2; las novedades de la
-> 2.0 están **pendientes de probar en hardware** (ver [docs/PRUEBAS.md](docs/PRUEBAS.md)).
+> 2.0 y 2.1 están **pendientes de probar en hardware** (ver [docs/PRUEBAS.md](docs/PRUEBAS.md)).
 
 ## Compilación
 

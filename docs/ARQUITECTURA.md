@@ -19,11 +19,13 @@ src/
   storage/   history (búfer circular), persist (defs/config)       [C puro]
   ui/        app (estado, despacho, sesión de edición, widgets), keyboard, editor [puro],
              catalog (categorías y plantillas) [puro], scr_home (inicio), scr_calc, scr_graph2d,
-             scr_graph3d, scr_equation, scr_matrix, scr_lists (menús)
-  platform/  main (bucle), gfx (citro2d), input (HID)               [3DS]
+             scr_graph3d, scr_equation, scr_matrix, scr_lists (menús), scr_splash (arranque),
+             theme.h (paleta y medidas de la identidad visual)
+  platform/  main (bucle), gfx (citro2d, primitivas de marca), input (HID)  [3DS]
 tests/       pruebas del motor y módulos puros (gcc del host)
 tools/       make_icon.py
 assets/      icon.png
+gfx/         wordmark.png + brand.t3s (logotipo, se incrusta con tex3ds)
 ```
 
 Todo lo marcado como puro (core, parser, math, plot2d, surface, storage, editor) compila sin
@@ -88,3 +90,18 @@ anidamiento) y las variables se pliegan como constantes.
 | D21 | Área = suma de ∫|f−g| por tramos entre intersecciones | Correcta aunque se escape alguna intersección; integral con signo aparte |
 | D22 | `MODE_HOME` al final del enum, primera en las pestañas | No cambia los valores de los modos existentes |
 | D23 | Catálogo de la pantalla de inicio como datos puros | Una prueba ejecuta todas las plantillas con el motor real |
+
+## Graph3DS 2.1: identidad visual Esmerodes
+
+Guía de marca: `claudehouse/esmerodes-identidad-visual-v0.1.md`; logotipos en
+`claudehouse/Logo_Esmerodes/` (no se modifican).
+
+| # | Decisión | Motivo |
+|---|---|---|
+| D24 | Toda la paleta en `src/ui/theme.h`: neutros de la marca (Obsidian `#090909`, Off-white `#F4F4F2`, grafitos) y acento óxido en tres tonos: `COL_RUST #B4472A` (rellenos), `COL_ACCENT #E07045` (texto, 6:1 sobre negro), `COL_ACCENT_D #4A1E12` (fondos teñidos) | La marca fija la estructura en blanco y negro y deja el acento a cada proyecto; el óxido base no llega a 4.5:1 como texto, de ahí el tono claro |
+| D25 | Errores en `#FF4F7B` (rosa frambuesa), no rojo | Que un error no se confunda con el acento |
+| D26 | Esquina inferior derecha cortada (`gfx_cut_rect`, `CUT_S/M/L`) y barras con extremo en diagonal (`gfx_slant_bar`) en lugar de esquinas redondeadas | Lenguaje geométrico derivado de los cortes del símbolo; además, 3 objetos de citro2d por rectángulo en vez de 7 |
+| D27 | Símbolo dibujado con 10 triángulos a partir de los polígonos del SVG oficial (`gfx_brand_symbol`) | Nítido a cualquier tamaño sin textura; geometría exacta, sin redibujarlo |
+| D28 | Logotipo "Esmerodes" como textura RGBA8 incrustada (`gfx/wordmark.png` 260×35, derivado del PNG blanco oficial; `gfx/brand.t3s` → tex3ds → bin2o) y teñido con `C2D_PlainImageTint` | La tipografía del logotipo no existe en la consola; tamaño 1:1 en pantalla, sin escalar |
+| D29 | Pantalla de arranque de 110 fotogramas (`scr_splash.c`), se salta con cualquier entrada pasando al fundido de salida | Breve y precisa (guía: animaciones rápidas y justificadas) |
+| D30 | Primer color de gráficas 2D y de objetos 3D = óxido (`GRAPH_COLORS[0]`, `PAL[0]`) | La primera función lleva el color del proyecto; los demás colores siguen siendo distintos entre sí |
